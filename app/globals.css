@@ -18,6 +18,42 @@ body {
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
 }
 
+html[lang="ar"] body {
+  font-family: Tahoma, Arial, sans-serif;
+}
+
+[dir="rtl"] .landing-preview-sidebar {
+  border-right-width: 0;
+  border-left-width: 1px;
+}
+
+[dir="rtl"] .crm-workspace [class~="text-left"] {
+  text-align: right;
+}
+
+[dir="rtl"] .crm-workspace [class~="text-right"] {
+  text-align: left;
+}
+
+[dir="rtl"] .crm-workspace aside[class*="border-r"] {
+  border-right-width: 0;
+  border-left-width: 1px;
+}
+
+[dir="rtl"] .crm-workspace aside.fixed.inset-y-0 {
+  right: 0;
+  left: auto;
+}
+
+[dir="rtl"] .crm-workspace [class~="lg:pl-60"] {
+  padding-right: 15rem;
+  padding-left: 0;
+}
+
+[dir="rtl"] .crm-workspace aside nav a:hover {
+  transform: translateX(-3px);
+}
+
 .crm-workspace {
   background-color: #f5f7fb;
   background-image:

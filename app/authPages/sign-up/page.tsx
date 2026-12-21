@@ -6,9 +6,13 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence, useReducedMotion, type Variants } from "framer-motion";
 import ThreeBackground from "@/app/components/ThreeBackground";
+import { useUserPreferences } from "@/app/components/PreferencesProvider";
+import { localized } from "@/app/components/WorkspaceFeedback";
 
 export default function SignUpPage() {
   const router = useRouter();
+  const { preferences, setPreferences } = useUserPreferences();
+  const language = preferences.language;
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -42,7 +46,7 @@ export default function SignUpPage() {
         const message = result && typeof result === "object" && "error" in result &&
           typeof result.error === "string"
           ? result.error
-          : "We couldn't create your account. Please try again.";
+          : localized(language, "We couldn't create your account. Please try again.", "تعذّر إنشاء الحساب. يُرجى المحاولة مرة أخرى.");
         setError(message);
         return;
       }
@@ -62,7 +66,7 @@ export default function SignUpPage() {
           },
         );
       } catch {
-        setError("Your registration was received, but we couldn't sign you in automatically. Please sign in to continue.");
+        setError(localized(language, "Your registration was received, but we couldn't sign you in automatically. Please sign in to continue.", "تم استلام طلب التسجيل، لكن تعذّر تسجيل دخولك تلقائياً. سجّل الدخول للمتابعة."));
         setSubmitted(true);
         return;
       }
@@ -75,13 +79,13 @@ export default function SignUpPage() {
       }
 
       if (loginResponse.status === 401) {
-        setError("We couldn't sign you in. An account with this email may already exist; try signing in or resetting your password.");
+        setError(localized(language, "We couldn't sign you in. An account with this email may already exist; try signing in or resetting your password.", "تعذّر تسجيل الدخول. قد يكون هناك حساب مسجل بهذا البريد الإلكتروني؛ جرّب تسجيل الدخول أو إعادة تعيين كلمة المرور."));
       } else {
-        setError("Your registration was received, but automatic sign-in failed. Please sign in to continue.");
+        setError(localized(language, "Your registration was received, but automatic sign-in failed. Please sign in to continue.", "تم استلام طلب التسجيل، لكن تعذّر تسجيل الدخول تلقائياً. سجّل الدخول للمتابعة."));
       }
       setSubmitted(true);
     } catch {
-      setError("We couldn't connect to the server. Please try again.");
+      setError(localized(language, "We couldn't connect to the server. Please try again.", "تعذّر الاتصال بالخادم. يُرجى المحاولة مرة أخرى."));
     } finally {
       setLoading(false);
     }
@@ -145,6 +149,11 @@ export default function SignUpPage() {
 
       {/* Content */}
       <div className="relative z-10 my-auto w-full max-w-[440px]">
+        <div className="mb-4 flex justify-end">
+          <button type="button" onClick={() => setPreferences({ ...preferences, language: language === "ar" ? "en" : "ar" })} className="rounded-lg border border-white/15 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10">
+            {language === "ar" ? "English" : "العربية"}
+          </button>
+        </div>
         {/* Logo */}
         <motion.div
           initial={{ opacity: 0, y: reduceMotion ? 0 : -16 }}
@@ -193,30 +202,30 @@ export default function SignUpPage() {
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-sky-400 opacity-70" />
                   <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-sky-400" />
                 </span>
-                GET STARTED WITH BUSINESS OS
+                {localized(language, "GET STARTED WITH BUSINESS OS", "ابدأ باستخدام BusinessOS")}
               </div>
 
               <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-                Build something{" "}
+                {localized(language, "Build something ", "أنشئ مساحة عمل ")}{" "}
                 <span className="bg-gradient-to-r from-sky-300 to-blue-500 bg-clip-text text-transparent">
-                  great.
+                  {localized(language, "great.", "مميزة.")}
                 </span>
               </h1>
 
               <p className="mt-3 text-sm leading-6 text-slate-400">
-                Create a single-user workspace for your customer records and everyday business workflows.
+                {localized(language, "Create a single-user workspace for your customer records and everyday business workflows.", "أنشئ مساحة عمل خاصة بك لتنظيم بيانات العملاء ومهام أعمالك اليومية.")}
               </p>
             </motion.div>
 
             {/* Form */}
             {submitted ? (
               <div role="status" className="space-y-4 rounded-xl border border-sky-400/20 bg-sky-500/10 p-4 text-sm leading-6 text-sky-100">
-                <p>{error || "We couldn't sign you in automatically. Try signing in or resetting your password."}</p>
+                <p>{error || localized(language, "We couldn't sign you in automatically. Try signing in or resetting your password.", "تعذّر تسجيل دخولك تلقائياً. جرّب تسجيل الدخول أو إعادة تعيين كلمة المرور.")}</p>
                 <Link
                   href="/authPages/sign-in"
                   className="inline-flex font-semibold text-sky-300 transition hover:text-sky-200"
                 >
-                  Continue to sign in
+                  {localized(language, "Continue to sign in", "متابعة إلى تسجيل الدخول")}
                 </Link>
               </div>
             ) : (
@@ -224,13 +233,13 @@ export default function SignUpPage() {
               {/* Full name */}
               <motion.div variants={item}>
                 <label htmlFor="name" className={labelClass}>
-                  Full name
+                  {localized(language, "Full name", "الاسم الكامل")}
                 </label>
                 <input
                   id="name"
                   name="name"
                   type="text"
-                  placeholder="John Smith"
+                  placeholder={localized(language, "John Smith", "محمد أحمد")}
                   autoComplete="name"
                   required
                   className={inputClass}
@@ -240,7 +249,7 @@ export default function SignUpPage() {
               {/* Username */}
               <motion.div variants={item}>
                 <label htmlFor="username" className={labelClass}>
-                  Username
+                  {localized(language, "Username", "اسم المستخدم")}
                 </label>
                 <input
                   id="username"
@@ -256,7 +265,7 @@ export default function SignUpPage() {
               {/* Email */}
               <motion.div variants={item}>
                 <label htmlFor="email" className={labelClass}>
-                  Email address
+                  {localized(language, "Email address", "البريد الإلكتروني")}
                 </label>
                 <input
                   id="email"
@@ -272,7 +281,7 @@ export default function SignUpPage() {
               {/* Password */}
               <motion.div variants={item}>
                 <label htmlFor="password" className={labelClass}>
-                  Password
+                  {localized(language, "Password", "كلمة المرور")}
                 </label>
 
                 <div className="relative">
@@ -280,28 +289,28 @@ export default function SignUpPage() {
                     id="password"
                     name="password"
                     type={showPassword ? "text" : "password"}
-                    placeholder="Create a strong password"
+                    placeholder={localized(language, "Create a strong password", "أنشئ كلمة مرور قوية")}
                     autoComplete="new-password"
                     minLength={12}
                     required
-                    className={`${inputClass} pr-16`}
+                    className={`${inputClass} pe-16`}
                   />
 
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 rounded text-xs font-medium text-sky-400 transition hover:text-sky-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
-                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute end-4 top-1/2 -translate-y-1/2 rounded text-xs font-medium text-sky-400 transition hover:text-sky-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
+                    aria-label={showPassword ? localized(language, "Hide password", "إخفاء كلمة المرور") : localized(language, "Show password", "إظهار كلمة المرور")}
                   >
-                    {showPassword ? "Hide" : "Show"}
+                    {showPassword ? localized(language, "Hide", "إخفاء") : localized(language, "Show", "إظهار")}
                   </button>
                 </div>
 
-                <p className="mt-2 text-[10px] text-slate-500">Use at least 12 characters with uppercase, lowercase, and a number.</p>
+                <p className="mt-2 text-[10px] text-slate-500">{localized(language, "Use at least 12 characters with uppercase, lowercase, and a number.", "استخدم 12 حرفاً على الأقل، مع أحرف كبيرة وصغيرة ورقم.")}</p>
               </motion.div>
 
               <p className="text-xs leading-5 text-amber-200">
-                The linked legal documents are drafts pending owner and legal approval.
+                {localized(language, "The linked legal documents are drafts pending owner and legal approval.", "المستندات القانونية المرتبطة مسودات بانتظار اعتماد المالك والمراجعة القانونية.")}
               </p>
 
               {/* Draft legal acknowledgement */}
@@ -316,15 +325,15 @@ export default function SignUpPage() {
                 />
 
                 <span>
-                  I acknowledge that the{" "}
+                  {localized(language, "I acknowledge that the ", "أقرّ بأن ")}{" "}
                   <Link href="/terms" className="text-sky-400 hover:underline">
-                    Terms of Service
+                    {localized(language, "Terms of Service", "شروط الخدمة")}
                   </Link>{" "}
-                  and{" "}
+                  {localized(language, "and", "و")}{" "}
                   <Link href="/privacy" className="text-sky-400 hover:underline">
-                    Privacy Policy
+                    {localized(language, "Privacy Policy", "سياسة الخصوصية")}
                   </Link>
-                  are drafts pending approval.
+                  {localized(language, " are drafts pending approval.", " مسودتان بانتظار الاعتماد.")}
                 </span>
               </motion.label>
 
@@ -366,9 +375,9 @@ export default function SignUpPage() {
                       transition={{ duration: 0.8, repeat: Infinity, ease: "linear" }}
                     />
                   )}
-                  <span className="relative">{loading ? "Please wait..." : "Create Account"}</span>
+                  <span className="relative">{loading ? localized(language, "Please wait...", "يرجى الانتظار...") : localized(language, "Create Account", "إنشاء حساب")}</span>
                   {!loading && (
-                    <span className="relative transition-transform group-hover:translate-x-1">→</span>
+                    <span className="relative transition-transform group-hover:translate-x-1 rtl:rotate-180">→</span>
                   )}
                 </motion.button>
               </motion.div>
@@ -378,12 +387,12 @@ export default function SignUpPage() {
             {/* Footer */}
             <motion.div variants={item} className="mt-7 border-t border-white/[0.08] pt-6 text-center">
               <p className="text-sm text-slate-400">
-                Already have an account?{" "}
+                {localized(language, "Already have an account?", "لديك حساب بالفعل؟")}{" "}
                 <Link
                   href="/authPages/sign-in"
                   className="font-semibold text-sky-400 transition hover:text-sky-300"
                 >
-                  Sign in
+                  {localized(language, "Sign in", "تسجيل الدخول")}
                 </Link>
               </p>
             </motion.div>

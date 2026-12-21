@@ -4,7 +4,7 @@ This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-
 
 ## End-to-end tests
 
-The `npm test` script runs the Playwright desktop and mobile suites. Run it only against isolated test services; see the backend testing instructions for `TEST_DATABASE_URL` and local S3 setup.
+The `npm test` script runs the Playwright desktop and mobile suites. Run it only against isolated test services; see the backend testing instructions for `TEST_DATABASE_URL` and local S3 setup. The desktop suite checks registration and sign-in, customer create/edit, customer-linked deals and tasks, pipeline stage changes, appointments, invoices, expenses, dashboard visibility, and logout/protected routes. It verifies saved records through authenticated API reads. Test accounts and record names are unique per run; reset the disposable test database between runs.
 
 ```powershell
 npm run test:e2e:install

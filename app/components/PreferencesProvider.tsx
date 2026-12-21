@@ -15,6 +15,25 @@ const defaults: UserPreferences = {
   language: "en", theme: "system", currency: "EGP",
   dateFormat: "YYYY-MM-DD", timeFormat: "24h", timezone: "UTC",
 };
+const LANGUAGE_STORAGE_KEY = "businessos-language";
+
+function storedLanguage(): UserPreferences["language"] {
+  try {
+    return window.localStorage.getItem(LANGUAGE_STORAGE_KEY) === "ar" ? "ar" : "en";
+  } catch {
+    return "en";
+  }
+}
+
+function applyDocumentLanguage(language: UserPreferences["language"]) {
+  const root = document.documentElement;
+  root.lang = language;
+  root.dir = language === "ar" ? "rtl" : "ltr";
+}
+
+export function getCurrentLanguage(): UserPreferences["language"] {
+  return typeof document !== "undefined" && document.documentElement.lang === "ar" ? "ar" : "en";
+}
 
 export function normalizeUserPreferences(value: UserPreferences): UserPreferences {
   return {
@@ -41,26 +60,36 @@ const API = "";
 export function PreferencesProvider({ children }: { children: ReactNode }) {
   const [preferences, setPreferences] = useState(defaults);
   const [ready, setReady] = useState(false);
+  const updatePreferences = useCallback((value: UserPreferences) => {
+    applyDocumentLanguage(value.language);
+    try {
+      window.localStorage.setItem(LANGUAGE_STORAGE_KEY, value.language);
+    } catch {}
+    setPreferences(value);
+  }, []);
 
   const refresh = useCallback(async () => {
     try {
-      const response = await fetch(`${API}/api/account/preferences`, { credentials: "include" });
-      if (!response.ok) {
-        if (response.status !== 401) throw new Error(`Could not load preferences (${response.status}).`);
-        return;
+      const response = await fetch(`${API}/api/account/preferences`, { credentials: "include" }).catch(() => null);
+      if (!response?.ok) {
+        updatePreferences({ ...defaults, language: storedLanguage() });
+        if (!response || response.status === 401 || response.status >= 500) {
+          return;
+        }
+        throw new Error(`Could not load preferences (${response.status}).`);
       }
       const result = await response.json() as { preferences: UserPreferences };
-      setPreferences(normalizeUserPreferences(result.preferences));
+      updatePreferences(normalizeUserPreferences(result.preferences));
     } finally {
       setReady(true);
     }
-  }, []);
+  }, [updatePreferences]);
 
   useEffect(() => {
     void refresh().catch((error: unknown) => console.error("Could not load account preferences:", error));
     const onAuthenticated = () => { void refresh().catch((error: unknown) => console.error("Could not load account preferences:", error)); };
     const onUnauthenticated = () => {
-      setPreferences(defaults);
+      updatePreferences({ ...defaults, language: storedLanguage() });
       setReady(true);
     };
     window.addEventListener("businessos:account-authenticated", onAuthenticated);
@@ -69,7 +98,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
       window.removeEventListener("businessos:account-authenticated", onAuthenticated);
       window.removeEventListener("businessos:account-unauthenticated", onUnauthenticated);
     };
-  }, [refresh]);
+  }, [refresh, updatePreferences]);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -86,7 +115,7 @@ export function PreferencesProvider({ children }: { children: ReactNode }) {
     return () => media.removeEventListener("change", applyTheme);
   }, [preferences]);
 
-  const value = useMemo(() => ({ preferences, ready, refresh, setPreferences }), [preferences, ready, refresh]);
+  const value = useMemo(() => ({ preferences, ready, refresh, setPreferences: updatePreferences }), [preferences, ready, refresh, updatePreferences]);
   return <PreferencesContext.Provider value={value}>{children}</PreferencesContext.Provider>;
 }
 
@@ -135,4 +164,12 @@ export function formatUserTime(value: string, preferences: UserPreferences) {
     minute: "2-digit",
     hourCycle: preferences.timeFormat === "12h" ? "h12" : "h23",
   }).format(date);
+}
+
+export function formatUserCurrency(value: string | number, currency: string, language = getCurrentLanguage()) {
+  return new Intl.NumberFormat(language === "ar" ? "ar-EG" : "en-EG", {
+    style: "currency",
+    currency,
+    maximumFractionDigits: 2,
+  }).format(Number(value) || 0);
 }

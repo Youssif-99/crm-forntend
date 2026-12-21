@@ -11,7 +11,7 @@ if (!databaseUrl) throw new Error("Playwright requires TEST_DATABASE_URL for an 
 assertSafeTestDatabaseEnvironment({
   ...process.env,
   TEST_DATABASE_URL: databaseUrl,
-  DATABASE_URL: databaseUrl,
+  DATABASE_URL: process.env.DATABASE_URL ?? databaseUrl,
   DATABASE_URL_UNPOOLED: process.env.DATABASE_URL_UNPOOLED ?? databaseUrl,
 });
 if (!jwtSecret || jwtSecret.length < 32) {

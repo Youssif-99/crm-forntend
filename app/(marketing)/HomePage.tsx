@@ -12,13 +12,22 @@ import {
   type Variants,
 } from "framer-motion";
 import ThreeBackground from "@/app/components/ThreeBackground";
+import { useUserPreferences } from "@/app/components/PreferencesProvider";
+
+type Language = "en" | "ar";
+
+function homeText(language: Language, english: string, arabic: string) {
+  return language === "ar" ? arabic : english;
+}
 
 const features = [
   {
     number: "01",
-    title: "Know your customers",
-    description:
+    title: ["Know your customers", "تعرّف على عملائك"],
+    description: [
       "Create customer and prospect records, keep key details, and review related work.",
+      "أنشئ سجلات العملاء والعملاء المحتملين، واحتفظ بالتفاصيل المهمة، وتابع الأعمال المرتبطة بهم.",
+    ],
     icon: (
       <>
         <circle cx="9" cy="8" r="3" />
@@ -28,9 +37,11 @@ const features = [
   },
   {
     number: "02",
-    title: "Keep deals moving",
-    description:
+    title: ["Keep deals moving", "تابع تقدم الصفقات"],
+    description: [
       "Track deals through pipeline stages, associate them with customers, and review stage history.",
+      "تابع الصفقات عبر مراحل المبيعات، واربطها بالعملاء، وراجع سجل كل مرحلة.",
+    ],
     icon: (
       <>
         <rect x="3" y="4" width="18" height="16" rx="3" />
@@ -40,9 +51,11 @@ const features = [
   },
   {
     number: "03",
-    title: "Organize daily work",
-    description:
+    title: ["Organize daily work", "نظّم أعمالك اليومية"],
+    description: [
       "Create invoices and quotes, record expenses, and manage tasks and appointments.",
+      "أنشئ الفواتير وعروض الأسعار، وسجّل المصروفات، وأدِر المهام والمواعيد.",
+    ],
     icon: (
       <>
         <path d="M3 17 9 11l4 4 8-9" />
@@ -55,17 +68,17 @@ const features = [
 const ease = [0.22, 1, 0.36, 1] as const;
 
 const stats = [
-  { label: "TOTAL CONTACTS", value: "2,841", delta: "↗ 12.8%" },
-  { label: "OPEN OPPORTUNITIES", value: "48", delta: "↗ 8.2%" },
-  { label: "PIPELINE VALUE", value: "$84.2k", delta: "↗ 18.4%" },
-  { label: "TASKS COMPLETED", value: "126", delta: "↗ 6.1%" },
+  { label: ["TOTAL CONTACTS", "إجمالي جهات الاتصال"], value: "2,841", delta: "↗ 12.8%" },
+  { label: ["OPEN OPPORTUNITIES", "الفرص المفتوحة"], value: "48", delta: "↗ 8.2%" },
+  { label: ["PIPELINE VALUE", "قيمة مسار المبيعات"], value: "$84.2k", delta: "↗ 18.4%" },
+  { label: ["TASKS COMPLETED", "المهام المنجزة"], value: "126", delta: "↗ 6.1%" },
 ];
 
-function Brand() {
+function Brand({ language }: { language: Language }) {
   return (
     <Link
       href="/"
-      aria-label="BusinessOS home"
+      aria-label={homeText(language, "BusinessOS home", "الصفحة الرئيسية لـ BusinessOS")}
       className="inline-flex items-center gap-2.5"
     >
       <span       className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-300 via-blue-500 to-violet-600 text-sm font-bold text-white shadow-lg shadow-cyan-500/30">
@@ -78,13 +91,13 @@ function Brand() {
   );
 }
 
-function ArrowIcon() {
+function ArrowIcon({ language }: { language: Language }) {
   return (
     <svg
       aria-hidden="true"
       viewBox="0 0 20 20"
       fill="none"
-      className="h-4 w-4"
+      className={`h-4 w-4 ${language === "ar" ? "rotate-180" : ""}`}
     >
       <path
         d="M4.5 10h11M11 5.5 15.5 10 11 14.5"
@@ -100,10 +113,13 @@ function ArrowIcon() {
 function DashboardPreview({
   reduceMotion,
   float,
+  language,
 }: {
   reduceMotion: boolean | null;
   float: (distance: number, duration: number) => TargetAndTransition | undefined;
+  language: Language;
 }) {
+  const t = (english: string, arabic: string) => homeText(language, english, arabic);
   const { scrollYProgress } = useScroll();
   const tiltX = useSpring(
     useTransform(scrollYProgress, [0, 0.4], [5, -4]),
@@ -166,10 +182,10 @@ function DashboardPreview({
         </span>
         <span>
           <span className="block text-[10px] font-medium text-slate-500">
-            Example pipeline
+            {t("Example pipeline", "مسار مبيعات تجريبي")}
           </span>
           <span className="text-sm font-semibold text-slate-100">
-            Demo status <span className="text-emerald-300">↗</span>
+            {t("Demo status", "حالة تجريبية")} <span className="text-emerald-300">↗</span>
           </span>
         </span>
       </motion.div>
@@ -188,13 +204,13 @@ function DashboardPreview({
               BusinessOS
             </span>
             <span className="whitespace-nowrap rounded border border-white/10 px-1.5 py-0.5 text-[7px] font-medium text-slate-400">
-              Demo preview
+              {t("Demo preview", "معاينة تجريبية")}
             </span>
           </div>
 
           <div className="flex items-center gap-2.5">
             <span className="hidden rounded-md border border-white/10 px-2.5 py-1 text-[9px] text-slate-500 sm:inline">
-              Search anything...
+              {t("Search anything...", "ابحث عن أي شيء...")}
             </span>
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-orange-400/20 text-[8px] font-bold text-orange-200">
               AM
@@ -204,9 +220,9 @@ function DashboardPreview({
 
         <div className="grid min-h-[365px] grid-cols-[116px_1fr] sm:grid-cols-[150px_1fr]">
           {/* Sidebar */}
-          <aside className="border-r border-white/[0.07] bg-black/20 px-2.5 py-4 sm:px-3.5">
+          <aside className="landing-preview-sidebar border-r border-white/[0.07] bg-black/20 px-2.5 py-4 sm:px-3.5">
             <p className="mb-3 px-2 text-[8px] font-semibold tracking-[0.12em] text-slate-500">
-              WORKSPACE
+              {t("WORKSPACE", "مساحة العمل")}
             </p>
 
             <div className="space-y-1">
@@ -217,27 +233,27 @@ function DashboardPreview({
                   <rect x="9" y="7" width="5" height="7" rx="1" stroke="currentColor" strokeWidth="1.4" />
                   <rect x="2" y="9" width="5" height="5" rx="1" stroke="currentColor" strokeWidth="1.4" />
                 </svg>
-                Overview
+                {t("Overview", "نظرة عامة")}
               </div>
 
               <div className="flex items-center gap-2 px-2 py-2 text-[9px] font-medium text-slate-500">
-                <span className="text-[12px]">◎</span> Contacts
+                <span className="text-[12px]">◎</span> {t("Contacts", "جهات الاتصال")}
               </div>
               <div className="flex items-center gap-2 px-2 py-2 text-[9px] font-medium text-slate-500">
-                <span className="text-[12px]">◇</span> Opportunities
+                <span className="text-[12px]">◇</span> {t("Opportunities", "الفرص")}
               </div>
               <div className="flex items-center gap-2 px-2 py-2 text-[9px] font-medium text-slate-500">
-                <span className="text-[12px]">▤</span> Activities
+                <span className="text-[12px]">▤</span> {t("Activities", "الأنشطة")}
               </div>
             </div>
 
             <div className="mt-7 border-t border-white/[0.07] pt-4">
               <p className="mb-2 px-2 text-[8px] font-semibold tracking-[0.12em] text-slate-500">
-                YOUR WORKSPACE
+                {t("YOUR WORKSPACE", "مساحة عملك")}
               </p>
               <div className="flex items-center gap-2 px-2 py-2 text-[9px] font-medium text-slate-500">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                Personal workspace
+                {t("Personal workspace", "مساحة عمل شخصية")}
               </div>
             </div>
           </aside>
@@ -247,17 +263,17 @@ function DashboardPreview({
             <div className="mb-4 flex items-start justify-between">
               <div>
                 <p className="text-[8px] font-medium text-slate-500">
-                  MONDAY, OCTOBER 21, 2024
+                  {t("MONDAY, OCTOBER 21, 2024", "الاثنين، ٢١ أكتوبر ٢٠٢٤")}
                 </p>
                 <h2 className="mt-1 text-[15px] font-semibold tracking-[-0.04em] text-white sm:text-[18px]">
-                  Good morning, Alex <span className="text-base text-sky-300">✦</span>
+                  {t("Good morning, Alex", "صباح الخير، أليكس")} <span className="text-base text-sky-300">✦</span>
                 </h2>
                 <p className="mt-1 text-[9px] text-slate-500">
-                  Here&apos;s what&apos;s happening with your business.
+                  {t("Here's what's happening with your business.", "إليك آخر المستجدات في أعمالك.")}
                 </p>
               </div>
               <span className="rounded-md border border-white/10 px-2 py-1 text-[8px] font-medium text-slate-400">
-                This month⌄
+                {t("This month", "هذا الشهر")}⌄
               </span>
             </div>
 
@@ -265,14 +281,14 @@ function DashboardPreview({
             <div className="grid grid-cols-2 gap-2 sm:gap-3">
               {stats.map((stat, i) => (
                 <motion.div
-                  key={stat.label}
+                  key={stat.value}
                   initial={{ opacity: 0, y: reduceMotion ? 0 : 10 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.8 + i * 0.08, duration: 0.5, ease }}
                   className="rounded-xl border border-white/[0.08] bg-white/[0.03] p-3"
                 >
                   <p className="text-[8px] font-medium text-slate-500">
-                    {stat.label}
+                    {language === "ar" ? stat.label[1] : stat.label[0]}
                   </p>
                   <div className="mt-2 flex items-end justify-between gap-1">
                     <p className="text-[20px] font-semibold tracking-[-0.06em] text-white sm:text-[24px]">
@@ -291,10 +307,10 @@ function DashboardPreview({
               <div className="mb-1 flex items-center justify-between">
                 <div>
                   <p className="text-[9px] font-semibold text-slate-200">
-                    Revenue overview
+                    {t("Revenue overview", "نظرة عامة على الإيرادات")}
                   </p>
                   <p className="mt-0.5 text-[8px] text-slate-500">
-                    A steady rhythm of growth
+                    {t("A steady rhythm of growth", "نمو متواصل ومستقر")}
                   </p>
                 </div>
                 <span className="rounded bg-emerald-400/10 px-1.5 py-1 text-[8px] font-semibold text-emerald-300">
@@ -304,7 +320,7 @@ function DashboardPreview({
 
               <svg
                 role="img"
-                aria-label="Revenue trend chart showing steady growth"
+                aria-label={t("Revenue trend chart showing steady growth", "مخطط يوضح نمواً مستقراً في الإيرادات")}
                 viewBox="0 0 440 92"
                 fill="none"
                 className="mt-2 h-[78px] w-full"
@@ -347,12 +363,12 @@ function DashboardPreview({
               </svg>
 
               <div className="mt-1 flex justify-between text-[7px] text-slate-500">
-                <span>May</span>
-                <span>Jun</span>
-                <span>Jul</span>
-                <span>Aug</span>
-                <span>Sep</span>
-                <span>Oct</span>
+                <span>{t("May", "مايو")}</span>
+                <span>{t("Jun", "يونيو")}</span>
+                <span>{t("Jul", "يوليو")}</span>
+                <span>{t("Aug", "أغسطس")}</span>
+                <span>{t("Sep", "سبتمبر")}</span>
+                <span>{t("Oct", "أكتوبر")}</span>
               </div>
             </div>
           </div>
@@ -368,9 +384,9 @@ function DashboardPreview({
           ✦
         </span>
         <span className="text-[10px] font-medium text-slate-300">
-          Example opportunity
+          {t("Example opportunity", "فرصة تجريبية")}
           <br />
-          <span className="text-slate-500">Demo preview content.</span>
+          <span className="text-slate-500">{t("Demo preview content.", "محتوى معاينة تجريبية.")}</span>
         </span>
       </motion.div>
     </motion.div>
@@ -378,6 +394,9 @@ function DashboardPreview({
 }
 
 export default function HomePage() {
+  const { preferences, setPreferences } = useUserPreferences();
+  const language = preferences.language;
+  const t = (english: string, arabic: string) => homeText(language, english, arabic);
   const reduceMotion = useReducedMotion();
   const { scrollYProgress } = useScroll();
   const heroOpacity = useTransform(scrollYProgress, [0, 0.13], [1, 0]);
@@ -436,7 +455,7 @@ export default function HomePage() {
         };
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#050916] text-white">
+    <main className="landing-page relative min-h-screen overflow-hidden bg-[#050916] text-white">
       <div
         aria-hidden="true"
         className="pointer-events-none fixed inset-0 z-0 bg-[radial-gradient(ellipse_at_18%_8%,rgba(37,99,235,0.17),transparent_34%),radial-gradient(ellipse_at_83%_34%,rgba(124,58,237,0.11),transparent_32%),radial-gradient(ellipse_at_52%_88%,rgba(8,145,178,0.1),transparent_38%)]"
@@ -462,38 +481,49 @@ export default function HomePage() {
         transition={{ duration: 0.8, ease }}
         className="relative z-10 mx-auto flex max-w-[1240px] items-center justify-between px-5 py-5 sm:px-8 lg:px-10"
       >
-        <Brand />
+        <Brand language={language} />
 
         <nav
-          aria-label="Main navigation"
+          aria-label={t("Main navigation", "التنقل الرئيسي")}
           className="hidden items-center gap-9 md:flex"
         >
           <a
             href="#features"
             className="text-[13px] font-medium text-slate-400 transition hover:text-white"
           >
-            Features
+            {t("Features", "المزايا")}
           </a>
           <a
             href="#how-it-works"
             className="text-[13px] font-medium text-slate-400 transition hover:text-white"
           >
-            Why BusinessOS
+            {t("Why BusinessOS", "لماذا BusinessOS")}
           </a>
         </nav>
 
         <div className="flex items-center gap-3">
+          <label className="sr-only" htmlFor="landing-language">{t("Language", "اللغة")}</label>
+          <select
+            id="landing-language"
+            aria-label={t("Language", "اللغة")}
+            value={language}
+            onChange={(event) => setPreferences({ ...preferences, language: event.target.value as Language })}
+            className="h-9 rounded-lg border border-white/15 bg-[#0a1226] px-2 text-xs font-medium text-slate-200 outline-none focus-visible:ring-2 focus-visible:ring-cyan-300/60"
+          >
+            <option value="en">English</option>
+            <option value="ar">العربية</option>
+          </select>
           <Link
             href="/authPages/sign-in"
             className="hidden rounded-lg px-3 py-2 text-[13px] font-semibold text-slate-300 transition hover:text-white sm:inline-flex"
           >
-            Sign in
+            {t("Sign in", "تسجيل الدخول")}
           </Link>
           <Link
             href="/authPages/sign-up"
             className="inline-flex items-center gap-2 rounded-lg bg-gradient-to-r from-blue-600 via-indigo-500 to-cyan-500 px-4 py-2.5 text-[13px] font-semibold text-white shadow-lg shadow-blue-600/35 transition hover:shadow-cyan-400/45 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-cyan-300/30"
           >
-            Get started <ArrowIcon />
+            {t("Get started", "ابدأ الآن")} <ArrowIcon language={language} />
           </Link>
         </div>
       </motion.header>
@@ -521,26 +551,28 @@ export default function HomePage() {
               <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-70" />
               <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-400" />
             </span>
-            A CLEARER WAY TO RUN YOUR BUSINESS
+            {t("A CLEARER WAY TO RUN YOUR BUSINESS", "طريقة أوضح لإدارة أعمالك")}
           </motion.div>
 
           <motion.h1
             variants={rise}
             className="max-w-[590px] text-[clamp(2.75rem,4.8vw,4.5rem)] font-semibold leading-[1.04] tracking-[-0.065em] text-white"
           >
-            Good things happen when{" "}
+            {language === "ar" ? "تتحقق نتائج أفضل عندما " : "Good things happen when "}
             <span className="bg-gradient-to-r from-cyan-200 via-sky-300 to-violet-300 bg-clip-text font-serif font-medium italic text-transparent">
-              everything
+              {t("everything", "تعمل كل التفاصيل")}
             </span>{" "}
-            works together.
+            {t("works together.", "معاً.")}
           </motion.h1>
 
           <motion.p
             variants={rise}
             className="mt-6 max-w-[440px] text-[16px] leading-7 text-slate-400 sm:text-[17px]"
           >
-            A single-user workspace to manage customer records, sales
-            opportunities, invoices, expenses, tasks, and appointments.
+            {t(
+              "A single-user workspace to manage customer records, sales opportunities, invoices, expenses, tasks, and appointments.",
+              "مساحة عمل خاصة لإدارة سجلات العملاء وفرص المبيعات والفواتير والمصروفات والمهام والمواعيد.",
+            )}
           </motion.p>
 
           <motion.div
@@ -556,9 +588,9 @@ export default function HomePage() {
                 className="group relative inline-flex h-12 items-center justify-center gap-2 overflow-hidden rounded-xl bg-gradient-to-r from-blue-600 via-indigo-500 to-cyan-500 px-5 text-sm font-semibold text-white shadow-lg shadow-blue-600/35 transition-shadow hover:shadow-cyan-400/45 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-cyan-300/30"
               >
                 <span className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/25 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
-                <span className="relative">Start your workspace</span>
+                <span className="relative">{t("Start your workspace", "أنشئ مساحة عملك")}</span>
                 <span className="relative transition-transform group-hover:translate-x-1">
-                  <ArrowIcon />
+                  <ArrowIcon language={language} />
                 </span>
               </Link>
             </motion.div>
@@ -567,17 +599,17 @@ export default function HomePage() {
               href="#features"
               className="inline-flex h-12 items-center justify-center rounded-xl border border-white/15 bg-white/[0.05] px-5 text-sm font-semibold text-slate-200 backdrop-blur transition hover:border-sky-300/40 hover:bg-white/10 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-sky-400/20"
             >
-              Explore the platform
+              {t("Explore the platform", "اكتشف المنصة")}
             </a>
           </motion.div>
 
           <motion.p variants={rise} className="mt-9 text-xs leading-5 text-slate-400">
-            One private workspace for each account.
+            {t("One private workspace for each account.", "مساحة عمل خاصة لكل حساب.")}
           </motion.p>
         </motion.div>
 
         {/* Product preview */}
-        <DashboardPreview reduceMotion={reduceMotion} float={float} />
+        <DashboardPreview reduceMotion={reduceMotion} float={float} language={language} />
       </motion.section>
 
       {/* Features */}
@@ -594,14 +626,16 @@ export default function HomePage() {
             className="mx-auto max-w-[610px] text-center"
           >
             <p className="text-[11px] font-semibold tracking-[0.16em] text-sky-300">
-              CUSTOMER AND BUSINESS WORKFLOWS
+              {t("CUSTOMER AND BUSINESS WORKFLOWS", "إدارة العملاء وأعمالك اليومية")}
             </p>
             <h2 className="mt-3 text-3xl font-semibold tracking-[-0.055em] text-white sm:text-[40px]">
-              Core work, in one personal workspace.
+              {t("Core work, in one personal workspace.", "كل أعمالك الأساسية في مساحة واحدة.")}
             </h2>
             <p className="mt-4 text-sm leading-6 text-slate-400 sm:text-[15px]">
-              Keep customer records and everyday sales, finance, task, and
-              appointment workflows together.
+              {t(
+                "Keep customer records and everyday sales, finance, task, and appointment workflows together.",
+                "اجمع سجلات العملاء ومهام المبيعات والمالية والمهام والمواعيد اليومية في مكان واحد.",
+              )}
             </p>
           </motion.div>
 
@@ -649,10 +683,10 @@ export default function HomePage() {
                 </div>
 
                 <h3 className="mt-6 text-[17px] font-semibold tracking-[-0.03em] text-white">
-                  {feature.title}
+                  {language === "ar" ? feature.title[1] : feature.title[0]}
                 </h3>
                 <p className="mt-2 text-[13px] leading-6 text-slate-400">
-                  {feature.description}
+                  {language === "ar" ? feature.description[1] : feature.description[0]}
                 </p>
               </motion.article>
             ))}
@@ -674,24 +708,26 @@ export default function HomePage() {
             transition={{ duration: 0.85, ease }}
           >
             <p className="text-[11px] font-semibold tracking-[0.16em] text-sky-300">
-              ONE WORKSPACE. A BETTER RHYTHM.
+              {t("ONE WORKSPACE. A BETTER RHYTHM.", "مساحة واحدة. سير عمل أفضل.")}
             </p>
             <h2 className="mt-4 max-w-[500px] text-4xl font-semibold leading-[1.08] tracking-[-0.06em] text-white sm:text-5xl">
-              From first hello to{" "}
+              {language === "ar" ? "من أول تواصل إلى " : "From first hello to "}{" "}
               <span className="bg-gradient-to-r from-sky-300 via-blue-300 to-violet-300 bg-clip-text text-transparent">
-                work well done.
+                {t("work well done.", "إنجاز متقن.")}
               </span>
             </h2>
             <p className="mt-5 max-w-[420px] text-[15px] leading-7 text-slate-400">
-              The context follows the work. Connect people to opportunities,
-              then keep the next action, appointment, and invoice in view.
+              {t(
+                "The context follows the work. Connect people to opportunities, then keep the next action, appointment, and invoice in view.",
+                "تبقى التفاصيل مرتبطة بسير العمل. اربط الأشخاص بالفرص، وتابع الخطوة التالية والموعد والفاتورة.",
+              )}
             </p>
             <motion.a
               href="#features"
               whileHover={reduceMotion ? undefined : { x: 5 }}
               className="mt-7 inline-flex items-center gap-2 text-sm font-semibold text-sky-300 transition-colors hover:text-white"
             >
-              Explore the workspace <ArrowIcon />
+              {t("Explore the workspace", "استكشف مساحة العمل")} <ArrowIcon language={language} />
             </motion.a>
           </motion.div>
 
@@ -760,13 +796,13 @@ export default function HomePage() {
             </motion.div>
 
             {[
-              { title: "Customers", subtitle: "People, with context", icon: "◎", color: "text-sky-300", position: "left-[1%] top-[8%]" },
-              { title: "Opportunities", subtitle: "Momentum, made visible", icon: "↗", color: "text-violet-300", position: "right-[1%] top-[8%]" },
-              { title: "Daily work", subtitle: "The next thing, in focus", icon: "✓", color: "text-emerald-300", position: "left-[1%] bottom-[8%]" },
-              { title: "Invoices", subtitle: "Details, all in place", icon: "$", color: "text-amber-300", position: "right-[1%] bottom-[8%]" },
+              { title: ["Customers", "العملاء"], subtitle: ["People, with context", "الأشخاص وسياق أعمالهم"], icon: "◎", color: "text-sky-300", position: "left-[1%] top-[8%]" },
+              { title: ["Opportunities", "الفرص"], subtitle: ["Momentum, made visible", "تابع تقدم العمل"], icon: "↗", color: "text-violet-300", position: "right-[1%] top-[8%]" },
+              { title: ["Daily work", "الأعمال اليومية"], subtitle: ["The next thing, in focus", "ركّز على الخطوة التالية"], icon: "✓", color: "text-emerald-300", position: "left-[1%] bottom-[8%]" },
+              { title: ["Invoices", "الفواتير"], subtitle: ["Details, all in place", "كل التفاصيل في مكانها"], icon: "$", color: "text-amber-300", position: "right-[1%] bottom-[8%]" },
             ].map((item, index) => (
               <motion.div
-                key={item.title}
+                key={item.icon}
                 initial={{
                   opacity: 0,
                   y: reduceMotion ? 0 : (index < 2 ? -18 : 18),
@@ -789,10 +825,10 @@ export default function HomePage() {
                     </span>
                     <span className="min-w-0">
                       <span className="block truncate text-[12px] font-semibold text-white sm:text-[13px]">
-                        {item.title}
+                        {language === "ar" ? item.title[1] : item.title[0]}
                       </span>
                       <span className="mt-0.5 block truncate text-[9px] text-slate-500 sm:text-[10px]">
-                        {item.subtitle}
+                        {language === "ar" ? item.subtitle[1] : item.subtitle[0]}
                       </span>
                     </span>
                   </div>
@@ -807,7 +843,7 @@ export default function HomePage() {
 
             <div className="absolute bottom-[2%] left-1/2 flex -translate-x-1/2 items-center gap-2 whitespace-nowrap rounded-full border border-white/[0.08] bg-[#071124]/80 px-3 py-1.5 text-[9px] font-medium tracking-[0.1em] text-slate-500 backdrop-blur">
               <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-sky-300" />
-              YOUR BUSINESS, IN SYNC
+              {t("YOUR BUSINESS, IN SYNC", "أعمالك، بتناغم")}
             </div>
           </motion.div>
         </div>
@@ -824,14 +860,16 @@ export default function HomePage() {
       >
         <div>
           <p className="text-[11px] font-semibold tracking-[0.15em] text-sky-300">
-            YOUR WORKSPACE
+            {t("YOUR WORKSPACE", "مساحة عملك")}
           </p>
           <h2 className="mt-2 text-2xl font-semibold tracking-[-0.05em] text-white sm:text-3xl">
-            Keep the details connected.
+            {t("Keep the details connected.", "اجعل تفاصيل أعمالك مترابطة.")}
           </h2>
           <p className="mt-2 max-w-[550px] text-sm leading-6 text-slate-400">
-            Work with customer records, deals, invoices, expenses, tasks, and
-            appointments from one account.
+            {t(
+              "Work with customer records, deals, invoices, expenses, tasks, and appointments from one account.",
+              "أدِر سجلات العملاء والصفقات والفواتير والمصروفات والمهام والمواعيد من حساب واحد.",
+            )}
           </p>
         </div>
 
@@ -843,7 +881,7 @@ export default function HomePage() {
             href="/authPages/sign-up"
             className="inline-flex shrink-0 items-center gap-2 rounded-xl bg-gradient-to-r from-blue-600 via-indigo-500 to-cyan-500 px-5 py-3 text-sm font-semibold text-white shadow-lg shadow-blue-600/35 transition-shadow hover:shadow-cyan-400/45 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-cyan-300/30"
           >
-            Create your workspace <ArrowIcon />
+            {t("Create your workspace", "أنشئ مساحة عملك")} <ArrowIcon language={language} />
           </Link>
         </motion.div>
       </motion.section>
@@ -851,11 +889,11 @@ export default function HomePage() {
       {/* Footer */}
       <footer className="relative z-10 border-t border-cyan-100/[0.1] bg-[#060b19]/75 backdrop-blur-xl">
         <div className="mx-auto flex max-w-[1240px] flex-col items-center justify-between gap-4 px-5 py-5 sm:flex-row sm:px-8 lg:px-10">
-          <Brand />
-          <nav aria-label="Footer navigation" className="flex flex-wrap items-center justify-center gap-4 text-xs font-semibold text-slate-400">
-            <Link href="/terms" className="transition hover:text-white">Terms of Service</Link>
-            <Link href="/privacy" className="transition hover:text-white">Privacy Policy</Link>
-            <Link href="/authPages/sign-in" className="transition hover:text-white">Sign in</Link>
+          <Brand language={language} />
+          <nav aria-label={t("Footer navigation", "التنقل السفلي")} className="flex flex-wrap items-center justify-center gap-4 text-xs font-semibold text-slate-400">
+            <Link href="/terms" className="transition hover:text-white">{t("Terms of Service", "شروط الخدمة")}</Link>
+            <Link href="/privacy" className="transition hover:text-white">{t("Privacy Policy", "سياسة الخصوصية")}</Link>
+            <Link href="/authPages/sign-in" className="transition hover:text-white">{t("Sign in", "تسجيل الدخول")}</Link>
           </nav>
         </div>
       </footer>

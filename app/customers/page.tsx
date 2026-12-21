@@ -4,6 +4,8 @@ import type { FormEvent, ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { formatUserDate, useUserPreferences } from "../components/PreferencesProvider";
+import { FeedbackNotice, localized, workspaceText } from "../components/WorkspaceFeedback";
 
 type CustomerStatus = "lead" | "prospect" | "customer";
 type StatusFilter = "all" | CustomerStatus;
@@ -98,12 +100,13 @@ function isCustomerStatus(value: string): value is CustomerStatus {
 }
 
 function StatusBadge({ status }: { status: CustomerStatus }) {
+  const { preferences } = useUserPreferences();
   const styles: Record<CustomerStatus, string> = {
     lead: "bg-[#f1f3f8] text-[#65718a]",
     prospect: "bg-[#f8f2e7] text-[#a47b3d]",
     customer: "bg-[#edf5f0] text-[#5b9275]",
   };
-  return <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-medium ${styles[status]}`}>{statusLabels[status]}</span>;
+  return <span className={`inline-flex rounded-full px-2.5 py-1 text-[10px] font-medium ${styles[status]}`}>{workspaceText(preferences.language, statusLabels[status])}</span>;
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -128,6 +131,7 @@ function CustomerForm({
   onCancel: () => void;
   onSubmit: (draft: CustomerDraft) => void;
 }) {
+  const { preferences } = useUserPreferences();
   const [draft, setDraft] = useState(initial);
   const inputClass = "h-10 w-full rounded-lg border border-[#e5e9f0] bg-white px-3 text-xs text-[#435069] outline-none transition placeholder:text-[#a0a8b5] focus:border-[#bbc5e8] focus:ring-2 focus:ring-[#6478ce]/10";
 
@@ -140,33 +144,33 @@ function CustomerForm({
     <form onSubmit={submit} className="space-y-4">
       {error && <p role="alert" className="rounded-lg border border-[#f0d7d4] bg-[#fff7f6] px-3 py-2.5 text-xs text-[#9b514b]">{error}</p>}
       <div className="grid gap-4 sm:grid-cols-2">
-        <Field label="Full name *">
-          <input required maxLength={120} autoFocus value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} placeholder="e.g. Maya Hassan" className={inputClass} />
+        <Field label={workspaceText(preferences.language, "Full name *")}>
+          <input required maxLength={120} autoFocus value={draft.name} onChange={(event) => setDraft({ ...draft, name: event.target.value })} placeholder={workspaceText(preferences.language, "e.g. Maya Hassan")} className={inputClass} />
         </Field>
-        <Field label="Company">
-          <input maxLength={120} value={draft.company} onChange={(event) => setDraft({ ...draft, company: event.target.value })} placeholder="Company name" className={inputClass} />
+        <Field label={workspaceText(preferences.language, "Company")}>
+          <input maxLength={120} value={draft.company} onChange={(event) => setDraft({ ...draft, company: event.target.value })} placeholder={workspaceText(preferences.language, "Company name")} className={inputClass} />
         </Field>
-        <Field label="Email">
+        <Field label={workspaceText(preferences.language, "Email")}>
           <input type="email" maxLength={254} value={draft.email} onChange={(event) => setDraft({ ...draft, email: event.target.value })} placeholder="name@example.com" className={inputClass} />
         </Field>
-        <Field label="Phone">
+        <Field label={workspaceText(preferences.language, "Phone")}>
           <input type="tel" maxLength={40} value={draft.phone} onChange={(event) => setDraft({ ...draft, phone: event.target.value })} placeholder="+20 100 000 0000" className={inputClass} />
         </Field>
-        <Field label="Status">
+        <Field label={workspaceText(preferences.language, "Status")}>
           <select value={draft.status} onChange={(event) => { if (isCustomerStatus(event.target.value)) setDraft({ ...draft, status: event.target.value }); }} className={inputClass}>
-            {customerStatuses.map((value) => <option key={value} value={value}>{statusLabels[value]}</option>)}
+            {customerStatuses.map((value) => <option key={value} value={value}>{workspaceText(preferences.language, statusLabels[value])}</option>)}
           </select>
         </Field>
         <div className="sm:col-span-2">
-          <Field label="Notes">
-            <textarea maxLength={2000} rows={3} value={draft.notes} onChange={(event) => setDraft({ ...draft, notes: event.target.value })} placeholder="Add context, preferences, or follow-up notes..." className="w-full resize-y rounded-lg border border-[#e5e9f0] bg-white px-3 py-2.5 text-xs text-[#435069] outline-none transition placeholder:text-[#a0a8b5] focus:border-[#bbc5e8] focus:ring-2 focus:ring-[#6478ce]/10" />
+          <Field label={workspaceText(preferences.language, "Notes")}>
+            <textarea maxLength={2000} rows={3} value={draft.notes} onChange={(event) => setDraft({ ...draft, notes: event.target.value })} placeholder={workspaceText(preferences.language, "Add context, preferences, or follow-up notes...")} className="w-full resize-y rounded-lg border border-[#e5e9f0] bg-white px-3 py-2.5 text-xs text-[#435069] outline-none transition placeholder:text-[#a0a8b5] focus:border-[#bbc5e8] focus:ring-2 focus:ring-[#6478ce]/10" />
           </Field>
         </div>
       </div>
       <div className="flex justify-end gap-2 border-t border-[#f0f2f5] pt-4">
-        <button type="button" onClick={onCancel} disabled={saving} className="rounded-lg border border-[#e5e9f0] px-4 py-2.5 text-xs font-semibold text-[#65718a] transition hover:bg-[#f8f9fb] disabled:opacity-50">Cancel</button>
+        <button type="button" onClick={onCancel} disabled={saving} className="rounded-lg border border-[#e5e9f0] px-4 py-2.5 text-xs font-semibold text-[#65718a] transition hover:bg-[#f8f9fb] disabled:opacity-50">{workspaceText(preferences.language, "Cancel")}</button>
         <button type="submit" disabled={saving} className="inline-flex items-center gap-2 rounded-lg bg-[#172b55] px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#243c70] disabled:opacity-60">
-          {saving ? "Saving..." : "Save customer"}
+          {saving ? workspaceText(preferences.language, "Saving...") : workspaceText(preferences.language, "Save customer")}
         </button>
       </div>
     </form>
@@ -174,13 +178,14 @@ function CustomerForm({
 }
 
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  const { preferences } = useUserPreferences();
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-[#17233c]/35 p-4 backdrop-blur-[2px]" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
       <section role="dialog" aria-modal="true" aria-labelledby="customer-modal-title" className="my-auto w-full max-w-[560px] rounded-2xl border border-[#e9edf2] bg-white p-5 shadow-[0_24px_70px_rgba(27,39,62,0.2)] sm:p-6">
         <div className="mb-5 flex items-start justify-between gap-4">
           <div>
             <h2 id="customer-modal-title" className="text-[17px] font-semibold tracking-[-0.03em] text-[#27344c]">{title}</h2>
-            <p className="mt-1 text-[11px] text-[#8b95a5]">Keep important customer details and follow-ups together.</p>
+            <p className="mt-1 text-[11px] text-[#8b95a5]">{workspaceText(preferences.language, "Keep important customer details and follow-ups together.")}</p>
           </div>
           <button onClick={onClose} aria-label="Close dialog" className="rounded-lg p-1.5 text-[#8b95a5] transition hover:bg-[#f4f5f8] hover:text-[#46536a]"><Icon name="close" className="h-4 w-4" /></button>
         </div>
@@ -192,6 +197,7 @@ function Modal({ title, onClose, children }: { title: string; onClose: () => voi
 
 export default function CustomersPage() {
   const router = useRouter();
+  const { preferences } = useUserPreferences();
   const [user, setUser] = useState<WorkspaceUser | null>(null);
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [loading, setLoading] = useState(true);
@@ -203,6 +209,7 @@ export default function CustomersPage() {
   const [formOpen, setFormOpen] = useState(false);
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
   const [deleting, setDeleting] = useState<Customer | null>(null);
   const [deleteError, setDeleteError] = useState("");
   const [deletePending, setDeletePending] = useState(false);
@@ -272,16 +279,22 @@ export default function CustomersPage() {
   function openCreate() {
     setEditing(null);
     setFormError("");
+    setSuccessMessage("");
     setFormOpen(true);
   }
 
   function openEdit(customer: Customer) {
     setEditing(customer);
     setFormError("");
+    setSuccessMessage("");
     setFormOpen(true);
   }
 
   async function saveCustomer(draft: CustomerDraft) {
+    if (!draft.name.trim()) {
+      setFormError(localized(preferences.language, "Enter a customer name to continue.", "أدخل اسم العميل للمتابعة."));
+      return;
+    }
     setSaving(true);
     setFormError("");
     try {
@@ -308,6 +321,9 @@ export default function CustomersPage() {
         : [result.customer, ...current]);
       setFormOpen(false);
       setEditing(null);
+      setSuccessMessage(editing
+        ? localized(preferences.language, "Customer updated.", "تم تحديث العميل.")
+        : localized(preferences.language, "Customer added.", "تمت إضافة العميل."));
     } catch (error) {
       setFormError(error instanceof Error ? error.message : "We couldn't save this customer. Please try again.");
     } finally {
@@ -334,6 +350,7 @@ export default function CustomersPage() {
       }
       setCustomers((current) => current.filter((customer) => customer.id !== deleting.id));
       setDeleting(null);
+      setSuccessMessage(localized(preferences.language, "Customer deleted.", "تم حذف العميل."));
     } catch (error) {
       setDeleteError(error instanceof Error ? error.message : "We couldn't delete this customer. Please try again.");
     } finally {
@@ -356,11 +373,11 @@ export default function CustomersPage() {
 
   const navItems = navigation.map((item) => item.href ? (
     <Link key={item.name} href={item.href} aria-current={item.current ? "page" : undefined} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium transition ${item.current ? "bg-[#eff1fa] text-[#566bbd]" : "text-[#737f92] hover:bg-[#f7f8fa] hover:text-[#36435b]"}`}>
-      <Icon name={item.icon} className="h-[17px] w-[17px]" />{item.name}
+      <Icon name={item.icon} className="h-[17px] w-[17px]" />{workspaceText(preferences.language, item.name)}
     </Link>
   ) : (
     <span key={item.name} aria-disabled="true" title="Coming soon" className="flex cursor-not-allowed items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium text-[#a6adba]">
-      <Icon name={item.icon} className="h-[17px] w-[17px]" /><span className="flex-1">{item.name}</span><span className="text-[9px] text-[#b3bac5]">SOON</span>
+      <Icon name={item.icon} className="h-[17px] w-[17px]" /><span className="flex-1">{workspaceText(preferences.language, item.name)}</span><span className="text-[9px] text-[#b3bac5]">{localized(preferences.language, "SOON", "قريباً")}</span>
     </span>
   ));
 
@@ -378,29 +395,30 @@ export default function CustomersPage() {
         <aside className="hidden w-[242px] shrink-0 flex-col border-r border-[#e9ecf1] bg-white px-4 py-5 lg:flex">
           <Link href="/dashboard" className="mb-9 flex items-center gap-2.5 px-2" aria-label="BusinessOS dashboard"><BrandMark /><span className="text-[16px] font-semibold tracking-[-0.04em] text-[#24324b]">Business<span className="text-[#6278cf]">OS</span></span></Link>
           <p className="mb-2 px-3 text-[10px] font-semibold tracking-[0.12em] text-[#a2aab8]">WORKSPACE</p>
-          <nav aria-label="Workspace navigation" className="space-y-1">{navItems}</nav>
+          <nav aria-label={workspaceText(preferences.language, "Workspace navigation")} className="space-y-1">{navItems}</nav>
           <div className="mt-auto">
-            <div className="mb-4 rounded-xl border border-[#edf0f4] bg-[#fbfcfd] p-3.5"><p className="text-xs font-semibold text-[#46536a]">Customer relationships</p><p className="mt-1 text-[11px] leading-5 text-[#8a95a6]">Keep every customer detail and follow-up in one place.</p></div>
+            <div className="mb-4 rounded-xl border border-[#edf0f4] bg-[#fbfcfd] p-3.5"><p className="text-xs font-semibold text-[#46536a]">{workspaceText(preferences.language, "Customer relationships")}</p><p className="mt-1 text-[11px] leading-5 text-[#8a95a6]">{localized(preferences.language, "Keep every customer detail and follow-up in one place.", "اجمع تفاصيل كل عميل ومتابعاته في مكان واحد.")}</p></div>
             <div className="flex items-center gap-3 border-t border-[#eef0f4] px-2 pt-4">
               <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#e8ebf8] text-xs font-semibold text-[#596cb9]">{user ? initials(user.name) : "U"}</span>
               <span className="min-w-0 flex-1"><span className="block truncate text-xs font-semibold text-[#344159]">{user?.name}</span><span className="block truncate text-[10px] text-[#929bab]">{user?.email}</span></span>
             </div>
-            <button onClick={signOut} disabled={signingOut} className="mt-2 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-[#69758a] hover:bg-[#f6f7f9] disabled:opacity-50"><Icon name="logout" className="h-4 w-4" />{signingOut ? "Signing out..." : "Sign out"}</button>
+            <button onClick={signOut} disabled={signingOut} className="mt-2 flex w-full items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-[#69758a] hover:bg-[#f6f7f9] disabled:opacity-50"><Icon name="logout" className="h-4 w-4" />{workspaceText(preferences.language, signingOut ? "Signing out..." : "Sign out")}</button>
           </div>
         </aside>
 
         <div className="min-w-0 flex-1">
           <header className="flex h-[68px] items-center justify-between border-b border-[#e9ecf1] bg-white px-4 sm:px-7 lg:px-9">
-            <div className="flex items-center gap-3"><span className="lg:hidden"><BrandMark /></span><span className="hidden text-[13px] font-medium text-[#99a2b0] sm:inline">Workspace</span><span className="hidden text-[#c0c6d0] sm:inline">/</span><span className="text-[13px] font-semibold text-[#46536a]">Customers</span></div>
-            <button onClick={signOut} disabled={signingOut} className="text-xs font-semibold text-[#69758a] hover:text-[#33415b] lg:hidden">{signingOut ? "Signing out..." : "Sign out"}</button>
+            <div className="flex items-center gap-3"><span className="lg:hidden"><BrandMark /></span><span className="hidden text-[13px] font-medium text-[#99a2b0] sm:inline">{workspaceText(preferences.language, "Workspace")}</span><span className="hidden text-[#c0c6d0] sm:inline">/</span><span className="text-[13px] font-semibold text-[#46536a]">{workspaceText(preferences.language, "Customers")}</span></div>
+            <button onClick={signOut} disabled={signingOut} className="text-xs font-semibold text-[#69758a] hover:text-[#33415b] lg:hidden">{workspaceText(preferences.language, signingOut ? "Signing out..." : "Sign out")}</button>
           </header>
-          <nav aria-label="Workspace navigation" className="flex gap-1 overflow-x-auto border-b border-[#e9ecf1] bg-white px-3 py-2 lg:hidden">{navItems}</nav>
+          <nav aria-label={workspaceText(preferences.language, "Workspace navigation")} className="flex gap-1 overflow-x-auto border-b border-[#e9ecf1] bg-white px-3 py-2 lg:hidden">{navItems}</nav>
 
           <div className="mx-auto max-w-[1440px] px-4 py-7 sm:px-7 sm:py-9 lg:px-9">
             {pageError && <p role="alert" className="mb-4 rounded-xl border border-[#f0d7d4] bg-[#fff7f6] px-4 py-3 text-xs text-[#9b514b]">{pageError}</p>}
+            {successMessage && <FeedbackNotice language={preferences.language} kind="success" onDismiss={() => setSuccessMessage("")}>{successMessage}</FeedbackNotice>}
             <div className="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-              <div><p className="text-[11px] font-medium text-[#929bab]">CUSTOMER RELATIONSHIPS</p><h1 className="mt-2 text-[28px] font-semibold tracking-[-0.055em] text-[#202d45] sm:text-[32px]">Customers</h1><p className="mt-1.5 text-[13px] text-[#8490a2]">Keep your contacts organized and every relationship moving forward.</p></div>
-              <button onClick={openCreate} className="inline-flex w-fit items-center gap-2 rounded-lg bg-[#172b55] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#243c70]"><Icon name="plus" className="h-4 w-4" />Add customer</button>
+              <div><p className="text-[11px] font-medium text-[#929bab]">{workspaceText(preferences.language, "Customer relationships").toUpperCase()}</p><h1 className="mt-2 text-[28px] font-semibold tracking-[-0.055em] text-[#202d45] sm:text-[32px]">{workspaceText(preferences.language, "Customers")}</h1><p className="mt-1.5 text-[13px] text-[#8490a2]">{workspaceText(preferences.language, "Keep your contacts organized and every relationship moving forward.")}</p></div>
+              <button onClick={openCreate} className="inline-flex w-fit items-center gap-2 rounded-lg bg-[#172b55] px-4 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:bg-[#243c70]"><Icon name="plus" className="h-4 w-4" />{workspaceText(preferences.language, "Add customer")}</button>
             </div>
 
             <section aria-label="Customer status summary" className="mb-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -415,8 +433,8 @@ export default function CustomersPage() {
             <section className="overflow-hidden rounded-2xl border border-[#e9edf2] bg-white">
               <div className="flex flex-col gap-3 border-b border-[#f0f2f5] p-4 sm:px-5 sm:py-4">
                 <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
-                  <div><h2 className="text-[13px] font-semibold text-[#35415a]">All customers <span className="ml-1 font-normal text-[#9aa3b1]">({visibleCustomers.length})</span></h2><p className="mt-1 text-[11px] text-[#98a1af]">Search and manage your customer records</p></div>
-                  <label className="relative w-full sm:max-w-[270px]"><span className="sr-only">Search customers</span><Icon name="search" className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#a0a9b7]" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Search name, company, email..." className="h-9 w-full rounded-lg border border-[#e9ecf1] bg-[#fbfcfd] pl-9 pr-3 text-xs text-[#435069] outline-none placeholder:text-[#a0a8b5] focus:border-[#bbc5e8] focus:ring-2 focus:ring-[#6478ce]/10" /></label>
+                  <div><h2 className="text-[13px] font-semibold text-[#35415a]">{workspaceText(preferences.language, "All customers")} <span className="ms-1 font-normal text-[#9aa3b1]">({visibleCustomers.length})</span></h2><p className="mt-1 text-[11px] text-[#98a1af]">{workspaceText(preferences.language, "Search and manage your customer records")}</p></div>
+                  <label className="relative w-full sm:max-w-[270px]"><span className="sr-only">{workspaceText(preferences.language, "Search customers")}</span><Icon name="search" className="absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[#a0a9b7]" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder={workspaceText(preferences.language, "Search name, company, email...")} className="h-9 w-full rounded-lg border border-[#e9ecf1] bg-[#fbfcfd] ps-9 pe-3 text-xs text-[#435069] outline-none placeholder:text-[#a0a8b5] focus:border-[#bbc5e8] focus:ring-2 focus:ring-[#6478ce]/10" /></label>
                 </div>
                 <div className="flex flex-wrap gap-1.5" aria-label="Filter customers by status">
                   {(["all", "lead", "prospect", "customer"] as const).map((status) => {
@@ -429,23 +447,23 @@ export default function CustomersPage() {
               {visibleCustomers.length > 0 ? (
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[760px] text-left">
-                    <thead><tr className="border-b border-[#f0f2f5] text-[9px] font-semibold tracking-[0.06em] text-[#9ba4b1]"><th className="px-5 py-3">CUSTOMER</th><th className="px-3 py-3">COMPANY</th><th className="px-3 py-3">STATUS</th><th className="px-3 py-3">CONTACT</th><th className="px-3 py-3">ADDED</th><th className="px-4 py-3 text-right">ACTIONS</th></tr></thead>
+                    <thead><tr className="border-b border-[#f0f2f5] text-[9px] font-semibold tracking-[0.06em] text-[#9ba4b1]"><th className="px-5 py-3">{workspaceText(preferences.language, "CUSTOMER")}</th><th className="px-3 py-3">{workspaceText(preferences.language, "COMPANY")}</th><th className="px-3 py-3">{workspaceText(preferences.language, "STATUS")}</th><th className="px-3 py-3">{workspaceText(preferences.language, "CONTACT")}</th><th className="px-3 py-3">{workspaceText(preferences.language, "ADDED")}</th><th className="px-4 py-3 text-right">{workspaceText(preferences.language, "ACTIONS")}</th></tr></thead>
                     <tbody>{visibleCustomers.map((customer) => <tr key={customer.id} className="border-b border-[#f3f4f6] last:border-0 hover:bg-[#fcfcfd]">
-                      <td className="px-5 py-3.5"><Link href={`/customers/${customer.id}`} className="flex items-center gap-2.5"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e8ebf8] text-[10px] font-semibold text-[#596cb9]">{initials(customer.name)}</span><span className="min-w-0"><span className="block max-w-[180px] truncate text-[11px] font-semibold text-[#4a566c] hover:text-[#566bbd]">{customer.name}</span><span className="mt-0.5 block max-w-[180px] truncate text-[9px] text-[#a0a8b5]">{customer.email || "No email added"}</span></span></Link></td>
+                      <td className="px-5 py-3.5"><Link href={`/customers/${customer.id}`} className="flex items-center gap-2.5"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#e8ebf8] text-[10px] font-semibold text-[#596cb9]">{initials(customer.name)}</span><span className="min-w-0"><span className="block max-w-[180px] truncate text-[11px] font-semibold text-[#4a566c] hover:text-[#566bbd]">{customer.name}</span><span className="mt-0.5 block max-w-[180px] truncate text-[9px] text-[#a0a8b5]">{customer.email || localized(preferences.language, "No email added", "لم يُضف بريد إلكتروني")}</span></span></Link></td>
                       <td className="px-3 py-3.5 text-[10px] text-[#758196]">{customer.company || "—"}</td>
                       <td className="px-3 py-3.5"><StatusBadge status={customer.status} /></td>
                       <td className="px-3 py-3.5">{customer.phone ? <a href={`tel:${customer.phone}`} className="text-[10px] text-[#758196] hover:text-[#566bbd]">{customer.phone}</a> : <span className="text-[10px] text-[#a0a8b5]">—</span>}</td>
-                      <td className="px-3 py-3.5 text-[10px] text-[#8792a3]">{new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" }).format(new Date(customer.createdAt))}</td>
-                      <td className="px-4 py-3.5"><div className="flex justify-end gap-1"><button onClick={() => openEdit(customer)} aria-label={`Edit ${customer.name}`} className="rounded-lg p-2 text-[#8b95a5] transition hover:bg-[#f1f3fa] hover:text-[#566bbd]"><Icon name="edit" className="h-4 w-4" /></button><button onClick={() => { setDeleteError(""); setDeleting(customer); }} aria-label={`Delete ${customer.name}`} className="rounded-lg p-2 text-[#8b95a5] transition hover:bg-[#fff1ef] hover:text-[#b75a51]"><Icon name="trash" className="h-4 w-4" /></button></div></td>
+                      <td className="px-3 py-3.5 text-[10px] text-[#8792a3]">{formatUserDate(customer.createdAt, preferences)}</td>
+                      <td className="px-4 py-3.5"><div className="flex justify-end gap-1"><button onClick={() => openEdit(customer)} aria-label={`${localized(preferences.language, "Edit", "تعديل")} ${customer.name}`} className="rounded-lg p-2 text-[#8b95a5] transition hover:bg-[#f1f3fa] hover:text-[#566bbd]"><Icon name="edit" className="h-4 w-4" /></button><button onClick={() => { setDeleteError(""); setDeleting(customer); }} aria-label={`${localized(preferences.language, "Delete", "حذف")} ${customer.name}`} className="rounded-lg p-2 text-[#8b95a5] transition hover:bg-[#fff1ef] hover:text-[#b75a51]"><Icon name="trash" className="h-4 w-4" /></button></div></td>
                     </tr>)}</tbody>
                   </table>
                 </div>
               ) : (
                 <div className="flex min-h-[260px] flex-col items-center justify-center px-6 py-10 text-center">
                   <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#f0f2fb] text-[#6879c6]"><Icon name={query || filter !== "all" ? "search" : "customers"} className="h-5 w-5" /></span>
-                  <h3 className="mt-4 text-[14px] font-semibold text-[#35415a]">{query || filter !== "all" ? "No matching customers" : "Your customer list starts here"}</h3>
-                  <p className="mt-1.5 max-w-sm text-[11px] leading-5 text-[#8b95a5]">{query || filter !== "all" ? "Try another search or choose a different status filter." : "Add your first customer to keep their contact details, status, and notes in one place."}</p>
-                  {query || filter !== "all" ? <button onClick={() => { setQuery(""); setFilter("all"); }} className="mt-4 text-[11px] font-semibold text-[#6377c8] hover:text-[#4057b1]">Clear filters</button> : <button onClick={openCreate} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#172b55] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#243c70]"><Icon name="plus" className="h-4 w-4" />Add first customer</button>}
+                  <h3 className="mt-4 text-[14px] font-semibold text-[#35415a]">{query || filter !== "all" ? localized(preferences.language, "No matching customers", "لا يوجد عملاء مطابقون") : localized(preferences.language, "Your customer list starts here", "ابدأ قائمة عملائك من هنا")}</h3>
+                  <p className="mt-1.5 max-w-sm text-[11px] leading-5 text-[#8b95a5]">{query || filter !== "all" ? localized(preferences.language, "Try another search or choose a different status filter.", "جرّب البحث مجدداً أو اختر حالة مختلفة.") : localized(preferences.language, "Add your first customer to keep their contact details, status, and notes in one place.", "أضف أول عميل لحفظ بيانات التواصل والحالة والملاحظات في مكان واحد.")}</p>
+                  {query || filter !== "all" ? <button onClick={() => { setQuery(""); setFilter("all"); }} className="mt-4 text-[11px] font-semibold text-[#6377c8] hover:text-[#4057b1]">{localized(preferences.language, "Clear filters", "مسح عوامل التصفية")}</button> : <button onClick={openCreate} className="mt-4 inline-flex items-center gap-2 rounded-lg bg-[#172b55] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#243c70]"><Icon name="plus" className="h-4 w-4" />{localized(preferences.language, "Add first customer", "إضافة أول عميل")}</button>}
                 </div>
               )}
             </section>

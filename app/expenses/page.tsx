@@ -4,7 +4,8 @@ import type { FormEvent, ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useUserPreferences } from "../components/PreferencesProvider";
+import { getCurrentLanguage, useUserPreferences } from "../components/PreferencesProvider";
+import { FeedbackNotice, localized, workspaceText } from "../components/WorkspaceFeedback";
 
 type Currency = "EGP" | "USD" | "EUR";
 type ExpenseStatus = "draft" | "pending" | "paid" | "cancelled";
@@ -113,8 +114,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   return response.json() as Promise<T>;
 }
 
-function money(value: number | string, currency: Currency = "EGP") {
-  return new Intl.NumberFormat("en-EG", { style: "currency", currency, maximumFractionDigits: 2 }).format(Number(value) || 0);
+function money(value: number | string, currency: Currency = "EGP", language: "en" | "ar" = getCurrentLanguage()) {
+  return new Intl.NumberFormat(language === "ar" ? "ar-EG" : "en-EG", { style: "currency", currency, maximumFractionDigits: 2 }).format(Number(value) || 0);
 }
 
 function amountValue(row: { amount?: number | string; amountCents?: string }) {
@@ -132,7 +133,7 @@ function decimalFromCents(value?: string) {
 
 function readableDate(value: string) {
   if (!value) return "—";
-  return new Intl.DateTimeFormat("en", { month: "short", day: "numeric", year: "numeric" }).format(new Date(`${value.slice(0, 10)}T00:00:00`));
+  return new Intl.DateTimeFormat(getCurrentLanguage(), { month: "short", day: "numeric", year: "numeric" }).format(new Date(`${value.slice(0, 10)}T00:00:00`));
 }
 
 function dateInputValue(value: Date) {
@@ -229,7 +230,7 @@ function CategoryForm({ initial, busy, onCancel, onSubmit }: {
   </form>;
 }
 
-function AnalyticsPanel({ analytics, loading, error }: { analytics: Analytics | null; loading: boolean; error: string }) {
+function AnalyticsPanel({ analytics, loading, error, onRetry, language }: { analytics: Analytics | null; loading: boolean; error: string; onRetry: () => void; language: "en" | "ar" }) {
   const statuses: ExpenseStatus[] = ["draft", "pending", "paid", "cancelled"];
   const currencies = Array.from(new Set([
     ...(analytics?.summary?.map((item) => item.currency) ?? []),
@@ -247,8 +248,8 @@ function AnalyticsPanel({ analytics, loading, error }: { analytics: Analytics | 
   };
   return (
     <section aria-labelledby="analytics-heading" className="rounded-2xl border border-[#e9edf2] bg-white p-5 shadow-[0_1px_2px_rgba(27,39,62,0.02)]">
-      <div className="mb-5"><h2 id="analytics-heading" className="text-sm font-semibold text-[#29364e]">Expense summary</h2><p className="mt-1 text-[11px] text-[#929bab]">Totals by currency and lifecycle status for the selected date range.</p></div>
-      {loading ? <p role="status" className="py-12 text-center text-xs text-[#8b95a5]">Loading summary…</p> : error ? <p role="alert" className="py-8 text-center text-xs text-[#9b514b]">{error}</p> : !(analytics?.summary?.length || analytics?.byCurrency?.length) ? <p className="py-10 text-center text-xs text-[#8b95a5]">No spending data for this date range yet.</p> : <div className="space-y-6">
+      <div className="mb-5"><h2 id="analytics-heading" className="text-sm font-semibold text-[#29364e]">{workspaceText(language, "Expense summary")}</h2><p className="mt-1 text-[11px] text-[#929bab]">{localized(language, "Totals by currency and lifecycle status for the selected date range.", "الإجماليات حسب العملة وحالة المصروف ضمن النطاق الزمني المحدد.")}</p></div>
+      {loading ? <p role="status" className="py-12 text-center text-xs text-[#8b95a5]">{localized(language, "Loading summary…", "جارٍ تحميل الملخص…")}</p> : error ? <div className="py-8 text-center"><p role="alert" className="text-xs text-[#9b514b]">{error}</p><button className="mt-3 text-xs font-semibold text-[#6478ce]" onClick={onRetry}>{localized(language, "Try again", "إعادة المحاولة")}</button></div> : !(analytics?.summary?.length || analytics?.byCurrency?.length) ? <p className="py-10 text-center text-xs text-[#8b95a5]">{localized(language, "No spending data for this date range yet.", "لا توجد بيانات إنفاق ضمن هذه الفترة حتى الآن.")}</p> : <div className="space-y-6">
         {currencies.map((currency) => {
           const currencyRows = analytics.summary?.filter((item) => item.currency === currency) ?? [];
           const total = totalsByCurrency.get(currency) ?? 0;
@@ -304,6 +305,7 @@ export default function ExpensesPage() {
   const [error, setError] = useState("");
   const [analyticsError, setAnalyticsError] = useState("");
   const [actionError, setActionError] = useState("");
+  const [actionSuccess, setActionSuccess] = useState("");
   const [dialog, setDialog] = useState<"create" | "edit" | "detail" | "category" | "recurring" | null>(null);
   const [selected, setSelected] = useState<Expense | null>(null);
   const [selectedCategory, setSelectedCategory] = useState<Category | null>(null);
@@ -442,6 +444,7 @@ export default function ExpensesPage() {
   }, [loadOverdueMetrics]);
 
   function openCreate(duplicate?: Expense) {
+    setActionSuccess("");
     setSelected(duplicate ?? null);
     setFormError("");
     if (!duplicate) {
@@ -499,6 +502,7 @@ export default function ExpensesPage() {
         });
       }
       setDialog(null); setSelected(null); setSelectedRecurring(null); await Promise.all([loadExpenses(), loadAnalytics(), loadExtras()]);
+      setActionSuccess(localized(preferences.language, recurringOnly ? "Recurring expense saved." : dialog === "edit" ? "Expense updated." : "Expense added.", recurringOnly ? "تم حفظ المصروف المتكرر." : dialog === "edit" ? "تم تحديث المصروف." : "تمت إضافة المصروف."));
     } catch (reason) { setFormError(reason instanceof Error ? reason.message : "Unable to save expense."); }
     finally { setSaving(false); }
   }
@@ -506,7 +510,7 @@ export default function ExpensesPage() {
   async function deleteExpense(expense: Expense) {
     if (!window.confirm(`Delete “${expense.description}”? This cannot be undone.`)) return;
     setActionError("");
-    try { await request(`/api/expenses/${expense.id}`, { method: "DELETE" }); await Promise.all([loadExpenses(), loadAnalytics(), loadExtras()]); setDialog(null); }
+    try { await request(`/api/expenses/${expense.id}`, { method: "DELETE" }); await Promise.all([loadExpenses(), loadAnalytics(), loadExtras()]); setDialog(null); setActionSuccess(localized(preferences.language, "Expense deleted.", "تم حذف المصروف.")); }
     catch (reason) { setActionError(reason instanceof Error ? reason.message : "Unable to delete expense."); }
   }
 
@@ -543,13 +547,14 @@ export default function ExpensesPage() {
         body: JSON.stringify(draft),
       });
       setDialog(null); setSelectedCategory(null); await loadExtras();
+      setActionSuccess(localized(preferences.language, "Expense category saved.", "تم حفظ فئة المصروف."));
     } catch (reason) { setActionError(reason instanceof Error ? reason.message : "Unable to create category."); }
     finally { setCategoryBusy(false); }
   }
 
   async function deleteCategory(category: Category) {
     if (!window.confirm(`Delete category “${category.name}”?`)) return;
-    try { await request(`/api/expenses/categories/${category.id}`, { method: "DELETE" }); await Promise.all([loadExtras(), loadExpenses()]); }
+    try {     await request(`/api/expenses/categories/${category.id}`, { method: "DELETE" }); await Promise.all([loadExtras(), loadExpenses()]); setActionSuccess(localized(preferences.language, "Category deleted.", "تم حذف الفئة.")); }
     catch (reason) { setActionError(reason instanceof Error ? reason.message : "Unable to delete category."); }
   }
 
@@ -608,6 +613,7 @@ export default function ExpensesPage() {
       }
       setSelected((current) => current?.id === expense.id ? { ...current, hasReceipt: true } : current);
       await loadExpenses();
+      setActionSuccess(localized(preferences.language, "Receipt uploaded.", "تم رفع الإيصال."));
     } catch (reason) {
       setReceiptError(reason instanceof Error ? reason.message : "Unable to upload receipt.");
     } finally { setReceiptUploading(false); }
@@ -621,6 +627,7 @@ export default function ExpensesPage() {
       await request(`/api/expenses/${expense.id}/receipt`, { method: "DELETE" });
       setSelected((current) => current?.id === expense.id ? { ...current, hasReceipt: false } : current);
       await loadExpenses();
+      setActionSuccess(localized(preferences.language, "Receipt deleted.", "تم حذف الإيصال."));
     } catch (reason) {
       setReceiptError(reason instanceof Error ? reason.message : "Unable to delete receipt.");
     } finally { setReceiptDeleting(false); }
@@ -635,6 +642,7 @@ export default function ExpensesPage() {
       });
       if (selected?.id === expense.id) setSelected(result.expense);
       await Promise.all([loadExpenses(), loadAnalytics()]);
+      setActionSuccess(localized(preferences.language, "Expense status updated.", "تم تحديث حالة المصروف."));
     } catch (reason) { setActionError(reason instanceof Error ? reason.message : "Unable to update expense status."); }
   }
 
@@ -695,27 +703,28 @@ export default function ExpensesPage() {
         <aside className="hidden w-[238px] shrink-0 border-r border-[#e9ecf1] bg-white/80 px-4 py-5 lg:block">
           <Link href="/dashboard" className="mb-9 flex items-center gap-3 px-2"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#172b55] text-sm font-bold text-white">B</span><span><span className="block text-sm font-semibold text-[#26344d]">Business OS</span><span className="block text-[10px] text-[#98a1af]">Workspace</span></span></Link>
           <p className="mb-2 px-3 text-[10px] font-semibold tracking-[0.12em] text-[#a2aab8]">WORKSPACE</p>
-          <nav aria-label="Workspace navigation" className="space-y-1">{navigation.map(([name, href]) => <Link key={name} href={href} aria-current={name === "Expenses" ? "page" : undefined} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium transition ${name === "Expenses" ? "bg-[#eff1fa] text-[#566bbd]" : "text-[#737f92] hover:bg-[#f7f8fa] hover:text-[#36435b]"}`}><span aria-hidden="true" className="w-[18px] text-center">{name === "Expenses" ? "₱" : name === "Invoices" ? "▤" : name === "Customers" ? "♙" : "▦"}</span>{name}</Link>)}</nav>
-          <div className="mt-8 rounded-xl border border-[#edf0f4] bg-[#f8f9fc] p-3"><p className="text-[11px] font-semibold text-[#55627a]">Expense center</p><p className="mt-1 text-[10px] leading-4 text-[#8994a6]">Track spending, categories, and recurring costs.</p></div>
+          <nav aria-label={workspaceText(preferences.language, "Workspace navigation")} className="space-y-1">{navigation.map(([name, href]) => <Link key={name} href={href} aria-current={name === "Expenses" ? "page" : undefined} className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-[13px] font-medium transition ${name === "Expenses" ? "bg-[#eff1fa] text-[#566bbd]" : "text-[#737f92] hover:bg-[#f7f8fa] hover:text-[#36435b]"}`}><span aria-hidden="true" className="w-[18px] text-center">{name === "Expenses" ? "₱" : name === "Invoices" ? "▤" : name === "Customers" ? "♙" : "▦"}</span>{workspaceText(preferences.language, name)}</Link>)}</nav>
+          <div className="mt-8 rounded-xl border border-[#edf0f4] bg-[#f8f9fc] p-3"><p className="text-[11px] font-semibold text-[#55627a]">{workspaceText(preferences.language, "Expense center")}</p><p className="mt-1 text-[10px] leading-4 text-[#8994a6]">{workspaceText(preferences.language, "Track spending, categories, and recurring costs.")}</p></div>
         </aside>
         <main className="min-w-0 flex-1">
           <header className="flex min-h-[68px] items-center justify-between border-b border-[#e9ecf1] bg-white/80 px-4 sm:px-7">
-            <div className="min-w-0"><p className="text-[10px] font-medium text-[#98a1af]">Workspace / Finance</p><h1 className="truncate text-sm font-semibold text-[#29364e]">Expenses</h1></div>
-            <div className="flex items-center gap-3"><span className="hidden text-right sm:block"><span className="block text-[11px] font-semibold text-[#46536a]">{user?.name ?? "Your workspace"}</span><span className="block text-[10px] text-[#98a1af]">{user?.email ?? ""}</span></span><button type="button" onClick={signOut} disabled={logoutBusy} className="rounded-lg border border-[#e9edf2] px-3 py-2 text-[10px] font-medium text-[#68758a] hover:bg-[#f7f8fa] disabled:opacity-50">{logoutBusy ? "Signing out…" : "Sign out"}</button></div>
+            <div className="min-w-0"><p className="text-[10px] font-medium text-[#98a1af]">{localized(preferences.language, "Workspace / Finance", "مساحة العمل / المالية")}</p><h1 className="truncate text-sm font-semibold text-[#29364e]">{workspaceText(preferences.language, "Expenses")}</h1></div>
+            <div className="flex items-center gap-3"><span className="hidden text-end sm:block"><span className="block text-[11px] font-semibold text-[#46536a]">{user?.name ?? workspaceText(preferences.language, "Your workspace")}</span><span className="block text-[10px] text-[#98a1af]">{user?.email ?? ""}</span></span><button type="button" onClick={signOut} disabled={logoutBusy} className="rounded-lg border border-[#e9edf2] px-3 py-2 text-[10px] font-medium text-[#68758a] hover:bg-[#f7f8fa] disabled:opacity-50">{workspaceText(preferences.language, logoutBusy ? "Signing out…" : "Sign out")}</button></div>
           </header>
-          <nav aria-label="Workspace navigation" className="flex gap-1 overflow-x-auto border-b border-[#e9ecf1] bg-white px-3 py-2 lg:hidden">{navigation.map(([name, href]) => <Link key={name} href={href} aria-current={name === "Expenses" ? "page" : undefined} className={`shrink-0 rounded-lg px-3 py-2 text-[11px] font-medium ${name === "Expenses" ? "bg-[#eff1fa] text-[#566bbd]" : "text-[#737f92] hover:bg-[#f7f8fa]"}`}>{name}</Link>)}</nav>
+          <nav aria-label={workspaceText(preferences.language, "Workspace navigation")} className="flex gap-1 overflow-x-auto border-b border-[#e9ecf1] bg-white px-3 py-2 lg:hidden">{navigation.map(([name, href]) => <Link key={name} href={href} aria-current={name === "Expenses" ? "page" : undefined} className={`shrink-0 rounded-lg px-3 py-2 text-[11px] font-medium ${name === "Expenses" ? "bg-[#eff1fa] text-[#566bbd]" : "text-[#737f92] hover:bg-[#f7f8fa]"}`}>{workspaceText(preferences.language, name)}</Link>)}</nav>
           <div className="mx-auto max-w-[1300px] space-y-5 px-4 py-6 sm:px-7 sm:py-8">
-            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7d8ba1]">Finance</p><h2 className="mt-1 text-[25px] font-semibold tracking-[-0.055em] text-[#202d45]">Expense management</h2><p className="mt-1 text-xs text-[#8b95a5]">Monitor every outgoing, on schedule or one-time.</p></div><div className="flex flex-wrap gap-2"><button onClick={exportCsv} className="inline-flex items-center gap-2 rounded-lg border border-[#e5e9f0] bg-white px-3.5 py-2.5 text-xs font-medium text-[#566278] hover:bg-[#f7f8fa]"><Icon><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4" /></Icon>Export CSV</button><button onClick={() => openCreate()} className="inline-flex items-center gap-2 rounded-lg bg-[#172b55] px-3.5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#243f76]"><Icon><path d="M12 5v14M5 12h14" /></Icon>New expense</button></div></div>
-            {actionError && <p role="alert" className="rounded-xl border border-[#f0d7d4] bg-[#fff7f6] px-4 py-3 text-xs text-[#9b514b]">{actionError}<button onClick={() => setActionError("")} className="ml-3 underline">Dismiss</button></p>}
+            <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end"><div><p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-[#7d8ba1]">{workspaceText(preferences.language, "Finance")}</p><h2 className="mt-1 text-[25px] font-semibold tracking-[-0.055em] text-[#202d45]">{workspaceText(preferences.language, "Expense management")}</h2><p className="mt-1 text-xs text-[#8b95a5]">{workspaceText(preferences.language, "Monitor every outgoing, on schedule or one-time.")}</p></div><div className="flex flex-wrap gap-2"><button onClick={exportCsv} className="inline-flex items-center gap-2 rounded-lg border border-[#e5e9f0] bg-white px-3.5 py-2.5 text-xs font-medium text-[#566278] hover:bg-[#f7f8fa]"><Icon><path d="M12 3v12m-5-5 5 5 5-5M4 17v4h16v-4" /></Icon>{workspaceText(preferences.language, "Export CSV")}</button><button onClick={() => openCreate()} className="inline-flex items-center gap-2 rounded-lg bg-[#172b55] px-3.5 py-2.5 text-xs font-semibold text-white shadow-sm hover:bg-[#243f76]"><Icon><path d="M12 5v14M5 12h14" /></Icon>{workspaceText(preferences.language, "New expense")}</button></div></div>
+            {actionError && <FeedbackNotice className="mb-3" language={preferences.language} kind="error" onDismiss={() => setActionError("")}>{actionError}</FeedbackNotice>}
+            {actionSuccess && <FeedbackNotice className="mb-3" language={preferences.language} kind="success" onDismiss={() => setActionSuccess("")}>{actionSuccess}</FeedbackNotice>}
             <section aria-label="Expense overview metrics" aria-live="polite" className="space-y-3">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h2 className="text-sm font-semibold text-[#29364e]">Expense overview</h2>
-                <p className="text-[10px] text-[#929bab]">{from || to ? `Filtered by ${from ? readableDate(from) : "all dates"} – ${to ? readableDate(to) : "today"}` : "All time"} · amounts stay grouped by currency</p>
+                <h2 className="text-sm font-semibold text-[#29364e]">{workspaceText(preferences.language, "Expense overview")}</h2>
+                <p className="text-[10px] text-[#929bab]">{from || to ? `${workspaceText(preferences.language, "Filtered by")} ${from ? readableDate(from) : workspaceText(preferences.language, "All dates")} – ${to ? readableDate(to) : workspaceText(preferences.language, "Today")}` : workspaceText(preferences.language, "All time")} · {workspaceText(preferences.language, "amounts stay grouped by currency")}</p>
               </div>
               {analyticsLoading || overdueMetricsLoading ? <p role="status" className="rounded-xl border border-[#e9edf2] bg-white px-4 py-5 text-center text-xs text-[#8b95a5]">Loading expense overview…</p>
-                : analyticsError ? <p role="alert" className="rounded-xl border border-[#f0d7d4] bg-[#fff7f6] px-4 py-5 text-center text-xs text-[#9b514b]">{analyticsError}</p>
-                : overdueMetricsError ? <p role="alert" className="rounded-xl border border-[#f0d7d4] bg-[#fff7f6] px-4 py-5 text-center text-xs text-[#9b514b]">{overdueMetricsError}</p>
-                : expenseMetrics.length === 0 ? <p className="rounded-xl border border-[#e9edf2] bg-white px-4 py-5 text-center text-xs text-[#8b95a5]">No expenses in this date range.</p>
+                : analyticsError ? <FeedbackNotice language={preferences.language} kind="error" action={{ label: localized(preferences.language, "Try again", "إعادة المحاولة"), onClick: () => void loadAnalytics() }}>{analyticsError}</FeedbackNotice>
+                : overdueMetricsError ? <FeedbackNotice language={preferences.language} kind="error" action={{ label: localized(preferences.language, "Try again", "إعادة المحاولة"), onClick: () => void loadOverdueMetrics() }}>{overdueMetricsError}</FeedbackNotice>
+                : expenseMetrics.length === 0 ? <p className="rounded-xl border border-[#e9edf2] bg-white px-4 py-5 text-center text-xs text-[#8b95a5]">{localized(preferences.language, "No expense data is available for this date range yet.", "لا تتوفر بيانات مصروفات ضمن هذه الفترة حتى الآن.")}</p>
                 : expenseMetrics.map(({ currency, metrics, average }) => <div key={currency} className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6" aria-label={`${currency} expense metrics`}>
                   {[
                     ["Total", money(metrics.total, currency)],
@@ -729,25 +738,25 @@ export default function ExpensesPage() {
             </section>
             <section aria-label="Expense filters" className="rounded-2xl border border-[#e9edf2] bg-white p-4 shadow-[0_1px_2px_rgba(27,39,62,0.02)]">
               <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-                <Field label="Search"><input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Search expenses…" className={inputClass} /></Field>
-                <Field label="Category"><select value={categoryFilter} onChange={(e) => { setCategoryFilter(e.target.value); setPage(1); }} className={inputClass}><option value="">All categories</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></Field>
-                <Field label="Status"><select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }} className={inputClass}><option value="">All statuses</option><option value="draft">Draft</option><option value="pending">Pending</option><option value="paid">Paid</option><option value="cancelled">Cancelled</option></select></Field>
-                <Field label="Currency"><select value={currencyFilter} onChange={(e) => { setCurrencyFilter(e.target.value); setPage(1); }} className={inputClass}><option value="">All currencies</option><option value="EGP">EGP</option><option value="USD">USD</option><option value="EUR">EUR</option></select></Field>
-                <Field label="From"><input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} className={inputClass} /></Field>
-                <Field label="To"><input type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} className={inputClass} /></Field>
-                <Field label="Sort by"><select value={`${sort}:${direction}`} onChange={(e) => { const [key, order] = e.target.value.split(":") as [SortKey, "asc" | "desc"]; setSort(key); setDirection(order); setPage(1); }} className={inputClass}><option value="date:desc">Newest first</option><option value="date:asc">Oldest first</option><option value="amount:desc">Amount: high to low</option><option value="amount:asc">Amount: low to high</option><option value="description:asc">Description: A–Z</option><option value="merchant:asc">Merchant: A–Z</option><option value="createdAt:desc">Recently created</option></select></Field>
+                <Field label={workspaceText(preferences.language, "Search")}><input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder={workspaceText(preferences.language, "Search expenses…")} className={inputClass} /></Field>
+                <Field label={workspaceText(preferences.language, "Category")}><select value={categoryFilter} onChange={(e) => { setCategoryFilter(e.target.value); setPage(1); }} className={inputClass}><option value="">{workspaceText(preferences.language, "All categories")}</option>{categories.map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></Field>
+                <Field label={workspaceText(preferences.language, "Status")}><select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }} className={inputClass}><option value="">{workspaceText(preferences.language, "All statuses")}</option><option value="draft">{workspaceText(preferences.language, "Draft")}</option><option value="pending">{workspaceText(preferences.language, "Pending")}</option><option value="paid">{workspaceText(preferences.language, "Paid")}</option><option value="cancelled">{workspaceText(preferences.language, "Cancelled")}</option></select></Field>
+                <Field label={workspaceText(preferences.language, "Currency")}><select value={currencyFilter} onChange={(e) => { setCurrencyFilter(e.target.value); setPage(1); }} className={inputClass}><option value="">{workspaceText(preferences.language, "All currencies")}</option><option value="EGP">EGP</option><option value="USD">USD</option><option value="EUR">EUR</option></select></Field>
+                <Field label={workspaceText(preferences.language, "From")}><input type="date" value={from} onChange={(e) => { setFrom(e.target.value); setPage(1); }} className={inputClass} /></Field>
+                <Field label={workspaceText(preferences.language, "To")}><input type="date" value={to} onChange={(e) => { setTo(e.target.value); setPage(1); }} className={inputClass} /></Field>
+                <Field label={workspaceText(preferences.language, "Sort by")}><select value={`${sort}:${direction}`} onChange={(e) => { const [key, order] = e.target.value.split(":") as [SortKey, "asc" | "desc"]; setSort(key); setDirection(order); setPage(1); }} className={inputClass}><option value="date:desc">{workspaceText(preferences.language, "Newest first")}</option><option value="date:asc">{workspaceText(preferences.language, "Oldest first")}</option><option value="amount:desc">{workspaceText(preferences.language, "Amount: high to low")}</option><option value="amount:asc">{workspaceText(preferences.language, "Amount: low to high")}</option><option value="description:asc">{workspaceText(preferences.language, "Description: A–Z")}</option><option value="merchant:asc">{workspaceText(preferences.language, "Merchant: A–Z")}</option><option value="createdAt:desc">{workspaceText(preferences.language, "Recently created")}</option></select></Field>
               </div>
-              <div className="mt-3 flex flex-wrap items-center gap-2 text-[10px]"><span className="mr-1 text-[#929bab]">Date range:</span>{[["30 days", 30], ["90 days", 90], ["12 months", 365]].map(([label, days]) => <button key={label} onClick={() => { const end = new Date(); const start = new Date(); start.setDate(start.getDate() - Number(days)); setFrom(dateInputValue(start)); setTo(dateInputValue(end)); setPage(1); }} className="rounded-md border border-[#e9edf2] px-2.5 py-1.5 text-[#68758a] hover:bg-[#f7f8fa]">{label}</button>)}<button onClick={() => { setFrom(""); setTo(""); setPage(1); }} className="rounded-md px-2.5 py-1.5 text-[#6478ce] hover:bg-[#f7f8fa]">All time</button></div>
+              <div className="mt-3 flex flex-wrap items-center gap-2 text-[10px]"><span className="me-1 text-[#929bab]">{workspaceText(preferences.language, "Date range:")}</span>{[["30 days", 30], ["90 days", 90], ["12 months", 365]].map(([label, days]) => <button key={label} onClick={() => { const end = new Date(); const start = new Date(); start.setDate(start.getDate() - Number(days)); setFrom(dateInputValue(start)); setTo(dateInputValue(end)); setPage(1); }} className="rounded-md border border-[#e9edf2] px-2.5 py-1.5 text-[#68758a] hover:bg-[#f7f8fa]">{workspaceText(preferences.language, String(label))}</button>)}<button onClick={() => { setFrom(""); setTo(""); setPage(1); }} className="rounded-md px-2.5 py-1.5 text-[#6478ce] hover:bg-[#f7f8fa]">{workspaceText(preferences.language, "All time")}</button></div>
             </section>
-            <div role="tablist" aria-label="Expense sections" className="flex w-full gap-1 overflow-x-auto rounded-xl border border-[#e9edf2] bg-white p-1 sm:w-fit">{(["expenses", "analytics", "recurring", "categories"] as const).map((value) => <button key={value} role="tab" aria-selected={tab === value} onClick={() => setTab(value)} className={`shrink-0 rounded-lg px-3 py-2 text-[11px] font-semibold capitalize ${tab === value ? "bg-[#eff1fa] text-[#566bbd]" : "text-[#79869a] hover:bg-[#f7f8fa]"}`}>{value}</button>)}</div>
+            <div role="tablist" aria-label={workspaceText(preferences.language, "Expense sections")} className="flex w-full gap-1 overflow-x-auto rounded-xl border border-[#e9edf2] bg-white p-1 sm:w-fit">{(["expenses", "analytics", "recurring", "categories"] as const).map((value) => <button key={value} role="tab" aria-selected={tab === value} onClick={() => setTab(value)} className={`shrink-0 rounded-lg px-3 py-2 text-[11px] font-semibold capitalize ${tab === value ? "bg-[#eff1fa] text-[#566bbd]" : "text-[#79869a] hover:bg-[#f7f8fa]"}`}>{workspaceText(preferences.language, value === "expenses" ? "Expenses" : value === "analytics" ? "Analytics" : value === "recurring" ? "Recurring" : "Categories")}</button>)}</div>
             {tab === "expenses" && <section aria-label="Expense list" className="overflow-hidden rounded-2xl border border-[#e9edf2] bg-white shadow-[0_1px_2px_rgba(27,39,62,0.02)]">
-              <div className="flex items-center justify-between gap-3 border-b border-[#edf0f4] px-4 py-4 sm:px-5"><div><h3 className="text-sm font-semibold text-[#29364e]">All expenses</h3><p className="mt-1 text-[10px] text-[#929bab]">{total} record{total === 1 ? "" : "s"} found</p></div><button onClick={() => { setSearch(""); setCategoryFilter(""); setStatusFilter(""); setCurrencyFilter(""); setFrom(""); setTo(""); setPage(1); }} className="text-[10px] font-medium text-[#6478ce] hover:underline">Clear filters</button></div>
-              {loading ? <div role="status" className="px-5 py-16 text-center text-xs text-[#8b95a5]">Loading expenses…</div> : error ? <div className="px-5 py-12 text-center"><p role="alert" className="text-xs text-[#9b514b]">{error}</p><button onClick={() => void loadExpenses()} className="mt-3 text-xs font-semibold text-[#6478ce]">Try again</button></div> : expenses.length === 0 ? <div className="px-5 py-16 text-center"><p className="text-sm font-semibold text-[#46536a]">No expenses found</p><p className="mt-1 text-xs text-[#929bab]">{search || categoryFilter || statusFilter || currencyFilter || from || to ? "Try changing the filters, or add a new expense." : "Add your first expense to start tracking spend."}</p><button onClick={() => openCreate()} className="mt-4 rounded-lg bg-[#172b55] px-4 py-2 text-xs font-semibold text-white">Add expense</button></div> : <>
+              <div className="flex items-center justify-between gap-3 border-b border-[#edf0f4] px-4 py-4 sm:px-5"><div><h3 className="text-sm font-semibold text-[#29364e]">{workspaceText(preferences.language, "All expenses")}</h3><p className="mt-1 text-[10px] text-[#929bab]">{total} {workspaceText(preferences.language, "records found")}</p></div><button onClick={() => { setSearch(""); setCategoryFilter(""); setStatusFilter(""); setCurrencyFilter(""); setFrom(""); setTo(""); setPage(1); }} className="text-[10px] font-medium text-[#6478ce] hover:underline">{workspaceText(preferences.language, "Clear filters")}</button></div>
+              {loading ? <div role="status" className="px-5 py-16 text-center text-xs text-[#8b95a5]">{localized(preferences.language, "Loading expenses…", "جارٍ تحميل المصروفات…")}</div> : error ? <div className="px-5 py-12 text-center"><p role="alert" className="text-xs text-[#9b514b]">{error}</p><button onClick={() => void loadExpenses()} className="mt-3 text-xs font-semibold text-[#6478ce]">{localized(preferences.language, "Try again", "إعادة المحاولة")}</button></div> : expenses.length === 0 ? <div dir={preferences.language === "ar" ? "rtl" : "ltr"} className="px-5 py-16 text-center"><p className="text-sm font-semibold text-[#46536a]">{localized(preferences.language, search || categoryFilter || statusFilter || currencyFilter || from || to ? "No expenses match these filters" : "Your expense log is ready to start", search || categoryFilter || statusFilter || currencyFilter || from || to ? "لا توجد مصروفات تطابق عوامل التصفية" : "سجل المصروفات جاهز للبدء")}</p><p className="mt-1 text-xs text-[#929bab]">{localized(preferences.language, search || categoryFilter || statusFilter || currencyFilter || from || to ? "Adjust the filters or add a new expense." : "Add an expense to track spending, payment status, and receipts.", search || categoryFilter || statusFilter || currencyFilter || from || to ? "عدّل عوامل التصفية أو أضف مصروفاً جديداً." : "أضف مصروفاً لمتابعة الإنفاق وحالة الدفع والإيصالات.")}</p><button onClick={() => { if (search || categoryFilter || statusFilter || currencyFilter || from || to) { setSearch(""); setCategoryFilter(""); setStatusFilter(""); setCurrencyFilter(""); setFrom(""); setTo(""); setPage(1); } else openCreate(); }} className={`mt-4 rounded-lg px-4 py-2 text-xs font-semibold ${search || categoryFilter || statusFilter || currencyFilter || from || to ? "border border-[#e5e9f0] text-[#566278]" : "bg-[#172b55] text-white"}`}>{localized(preferences.language, search || categoryFilter || statusFilter || currencyFilter || from || to ? "Clear filters" : "Add expense", search || categoryFilter || statusFilter || currencyFilter || from || to ? "مسح عوامل التصفية" : "إضافة مصروف")}</button></div> : <>
                 <div className="overflow-x-auto">
                   <table className="w-full min-w-[1050px] border-collapse text-left">
                     <thead><tr className="border-b border-[#edf0f4] bg-[#fafbfc] text-[10px] font-semibold uppercase tracking-wide text-[#929bab]">
-                      {([["description", "Title / description"], ["merchant", "Vendor"], ["date", "Date"], ["amount", "Amount"], ["createdAt", "Created"]] as [SortKey, string][]).map(([key, label]) => <th key={key} scope="col" className="px-5 py-3"><button onClick={() => updateSort(key)} className="inline-flex items-center gap-1 hover:text-[#566bbd]">{label}{sort === key && <span aria-label={direction === "asc" ? "ascending" : "descending"}>{direction === "asc" ? "↑" : "↓"}</span>}</button></th>)}
-                      <th scope="col" className="px-5 py-3">Due / paid</th><th scope="col" className="px-5 py-3">Category</th><th scope="col" className="px-5 py-3">Status</th><th scope="col" className="px-5 py-3">Actions</th>
+                      {([["description", "Title / description"], ["merchant", "Vendor"], ["date", "Date"], ["amount", "Amount"], ["createdAt", "Created"]] as [SortKey, string][]).map(([key, label]) => <th key={key} scope="col" className="px-5 py-3"><button onClick={() => updateSort(key)} className="inline-flex items-center gap-1 hover:text-[#566bbd]">{workspaceText(preferences.language, label)}{sort === key && <span aria-label={direction === "asc" ? "ascending" : "descending"}>{direction === "asc" ? "↑" : "↓"}</span>}</button></th>)}
+                      <th scope="col" className="px-5 py-3">{workspaceText(preferences.language, "Due / paid")}</th><th scope="col" className="px-5 py-3">{workspaceText(preferences.language, "Category")}</th><th scope="col" className="px-5 py-3">{workspaceText(preferences.language, "Status")}</th><th scope="col" className="px-5 py-3">{workspaceText(preferences.language, "Actions")}</th>
                     </tr></thead>
                     <tbody>{expenses.map((expense) => <tr key={expense.id} className="border-b border-[#f0f2f5] last:border-0 hover:bg-[#fafbfc]">
                       <td className="px-5 py-3.5"><button onClick={() => void viewExpense(expense)} className="text-left text-xs font-semibold text-[#344159] hover:text-[#566bbd]">{expense.title}</button><p className="mt-1 max-w-[260px] truncate text-[10px] text-[#98a1af]">{expense.description}</p></td>
@@ -765,7 +774,7 @@ export default function ExpensesPage() {
                 <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#edf0f4] px-4 py-3 text-[10px] text-[#8b95a5] sm:px-5"><span>Page {page} of {totalPages}</span><nav aria-label="Expense pages" className="flex items-center gap-1"><button disabled={page <= 1} onClick={() => setPage((value) => Math.max(1, value - 1))} className="rounded-md border border-[#e9edf2] px-2.5 py-1.5 disabled:opacity-40">Previous</button>{pageNumbers.map((number) => <button key={number} aria-current={page === number ? "page" : undefined} onClick={() => setPage(number)} className={`rounded-md px-2.5 py-1.5 ${page === number ? "bg-[#eff1fa] font-semibold text-[#566bbd]" : "hover:bg-[#f7f8fa]"}`}>{number}</button>)}<button disabled={page >= totalPages} onClick={() => setPage((value) => Math.min(totalPages, value + 1))} className="rounded-md border border-[#e9edf2] px-2.5 py-1.5 disabled:opacity-40">Next</button></nav></div>
               </>}
             </section>}
-            {tab === "analytics" && <AnalyticsPanel analytics={analytics} loading={analyticsLoading} error={analyticsError} />}
+            {tab === "analytics" && <AnalyticsPanel analytics={analytics} loading={analyticsLoading} error={analyticsError} language={preferences.language} onRetry={() => void loadAnalytics()} />}
             {tab === "recurring" && <section className="rounded-2xl border border-[#e9edf2] bg-white p-4 sm:p-5">
               <div className="mb-4 flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-sm font-semibold text-[#29364e]">Recurring expenses</h3><p className="mt-1 text-[11px] text-[#929bab]">Manage schedules and pause or cancel future runs.</p></div><button onClick={() => { const today = dateInputValue(new Date()); setCreationDate(today); setSelectedRecurring(null); setFormError(""); setDialog("recurring"); }} className="rounded-lg bg-[#172b55] px-3 py-2 text-[10px] font-semibold text-white">New schedule</button></div>
               {recurring.length === 0 ? <p className="py-10 text-center text-xs text-[#8b95a5]">No recurring expenses set up yet.</p> : <div className="divide-y divide-[#edf0f4]">{recurring.map((item) => <article key={item.id} className="flex flex-wrap items-center justify-between gap-3 py-3"><div><p className="text-xs font-semibold text-[#344159]">{item.description}</p><p className="mt-1 text-[10px] text-[#929bab]">{item.merchant || "No merchant"} · {item.categoryName || "Uncategorized"} · {item.cadence} · next {readableDate(item.nextRun)}{item.endsOn ? " · ends " + readableDate(item.endsOn) : ""}</p><span className={item.active ? "mt-1 inline-flex rounded-full bg-[#edf5f0] px-2 py-0.5 text-[9px] text-[#39775c]" : "mt-1 inline-flex rounded-full bg-[#f1f3f8] px-2 py-0.5 text-[9px] text-[#65718a]"}>{item.active ? "Active" : "Paused"}</span></div><div className="flex flex-wrap items-center gap-2"><span className="mr-2 text-xs font-semibold text-[#344159]">{money(item.amount ?? decimalFromCents(item.amountCents), item.currency)}</span><button aria-pressed={item.active} onClick={() => void toggleRecurring(item)} className="rounded-lg border border-[#e5e9f0] px-3 py-1.5 text-[10px] font-semibold text-[#6478ce]">{item.active ? "Pause" : "Resume"}</button><button onClick={() => { setSelectedRecurring(item); setFormError(""); setDialog("recurring"); }} className="rounded-lg border border-[#e5e9f0] px-3 py-1.5 text-[10px] font-semibold text-[#6478ce]">Edit</button><button onClick={() => void cancelRecurring(item)} className="rounded-lg border border-[#f0d7d4] px-3 py-1.5 text-[10px] text-[#ae554c]">Cancel</button></div></article>)}</div>}

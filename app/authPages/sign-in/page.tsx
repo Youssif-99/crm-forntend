@@ -6,9 +6,13 @@ import Image from "next/image";
 import { useRouter } from "next/navigation";
 import { motion, AnimatePresence, useReducedMotion, type Variants } from "framer-motion";
 import ThreeBackground from "@/app/components/ThreeBackground";
+import { useUserPreferences } from "@/app/components/PreferencesProvider";
+import { localized } from "@/app/components/WorkspaceFeedback";
 
 export default function SignInPage() {
   const router = useRouter();
+  const { preferences, setPreferences } = useUserPreferences();
+  const language = preferences.language;
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -47,7 +51,7 @@ export default function SignInPage() {
         const message = result && typeof result === "object" && "error" in result &&
           typeof result.error === "string"
           ? result.error
-          : "We couldn't sign you in. Please try again.";
+          : localized(language, "We couldn't sign you in. Please try again.", "تعذّر تسجيل الدخول. يُرجى المحاولة مرة أخرى.");
         setError(message);
         return;
       }
@@ -57,7 +61,7 @@ export default function SignInPage() {
         "onboardingRequired" in result && result.onboardingRequired === true;
       router.push(onboardingRequired ? "/onboarding" : "/dashboard");
     } catch {
-      setError("We couldn't connect to the server. Please try again.");
+      setError(localized(language, "We couldn't connect to the server. Please try again.", "تعذّر الاتصال بالخادم. يُرجى المحاولة مرة أخرى."));
     } finally {
       setLoading(false);
     }
@@ -120,6 +124,11 @@ export default function SignInPage() {
 
       {/* Content */}
       <div className="relative z-10 w-full max-w-[440px]">
+        <div className="mb-4 flex justify-end">
+          <button type="button" onClick={() => setPreferences({ ...preferences, language: language === "ar" ? "en" : "ar" })} className="rounded-lg border border-white/15 px-3 py-1.5 text-xs font-medium text-slate-300 hover:bg-white/10">
+            {language === "ar" ? "English" : "العربية"}
+          </button>
+        </div>
         {/* Logo */}
         <motion.div
           initial={{ opacity: 0, y: reduceMotion ? 0 : -16 }}
@@ -168,27 +177,27 @@ export default function SignInPage() {
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-sky-400 opacity-70" />
                   <span className="relative inline-flex h-1.5 w-1.5 rounded-full bg-sky-400" />
                 </span>
-                BUSINESS MANAGEMENT PLATFORM
+                {localized(language, "BUSINESS MANAGEMENT PLATFORM", "منصة لإدارة الأعمال")}
               </div>
 
               <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">
-                Welcome{" "}
+                {localized(language, "Welcome ", "مرحباً بعودتك ")}{" "}
                 <span className="bg-gradient-to-r from-sky-300 to-blue-500 bg-clip-text text-transparent">
-                  back.
+                  {localized(language, "back.", "")}
                 </span>
               </h1>
 
               <p className="mt-3 text-sm leading-6 text-slate-400">
-                Sign in to access your workspace and manage your business.
+                {localized(language, "Sign in to access your workspace and manage your business.", "سجّل الدخول للوصول إلى مساحة عملك وإدارة أعمالك.")}
               </p>
-              {deletionProcessing && <p role="status" className="mt-4 rounded-lg border border-emerald-400/20 bg-emerald-500/10 px-3 py-2 text-sm leading-6 text-emerald-200">Your account deletion request is being processed. You have been signed out, and cleanup will retry automatically if needed.</p>}
+              {deletionProcessing && <p role="status" className="mt-4 rounded-lg border border-emerald-400/20 bg-emerald-500/10 px-3 py-2 text-sm leading-6 text-emerald-200">{localized(language, "Your account deletion request is being processed. You have been signed out, and cleanup will retry automatically if needed.", "جارٍ تنفيذ طلب حذف حسابك. تم تسجيل خروجك، وستُعاد محاولة إكمال الحذف تلقائياً عند الحاجة.")}</p>}
             </motion.div>
 
             {/* Form */}
             <form onSubmit={handleSubmit} className="space-y-5">
               <motion.div variants={item}>
                 <label htmlFor="email" className="mb-2 block text-xs font-semibold text-slate-300">
-                  Email address
+                  {localized(language, "Email address", "البريد الإلكتروني")}
                 </label>
 
                 <input
@@ -205,7 +214,7 @@ export default function SignInPage() {
               <motion.div variants={item}>
                 <div className="mb-2 flex items-center justify-between">
                   <label htmlFor="password" className="text-xs font-semibold text-slate-300">
-                    Password
+                    {localized(language, "Password", "كلمة المرور")}
                   </label>
 
                 </div>
@@ -215,19 +224,19 @@ export default function SignInPage() {
                     id="password"
                     name="password"
                     type={showPassword ? "text" : "password"}
-                    placeholder="Enter your password"
+                    placeholder={localized(language, "Enter your password", "أدخل كلمة المرور")}
                     autoComplete="current-password"
                     required
-                    className={`${inputClass} pr-16`}
+                    className={`${inputClass} pe-16`}
                   />
 
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-4 top-1/2 -translate-y-1/2 rounded text-xs font-medium text-sky-400 transition hover:text-sky-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
-                    aria-label={showPassword ? "Hide password" : "Show password"}
+                    className="absolute end-4 top-1/2 -translate-y-1/2 rounded text-xs font-medium text-sky-400 transition hover:text-sky-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400/60"
+                    aria-label={showPassword ? localized(language, "Hide password", "إخفاء كلمة المرور") : localized(language, "Show password", "إظهار كلمة المرور")}
                   >
-                    {showPassword ? "Hide" : "Show"}
+                    {showPassword ? localized(language, "Hide", "إخفاء") : localized(language, "Show", "إظهار")}
                   </button>
                 </div>
               </motion.div>
@@ -269,9 +278,9 @@ export default function SignInPage() {
                       transition={{ duration: 0.8, repeat: Infinity, ease: "linear" }}
                     />
                   )}
-                  <span className="relative">{loading ? "Please wait..." : "Sign In"}</span>
+                  <span className="relative">{loading ? localized(language, "Please wait...", "يرجى الانتظار...") : localized(language, "Sign In", "تسجيل الدخول")}</span>
                   {!loading && (
-                    <span className="relative transition-transform group-hover:translate-x-1">→</span>
+                    <span className="relative transition-transform group-hover:translate-x-1 rtl:rotate-180">→</span>
                   )}
                 </motion.button>
               </motion.div>
@@ -280,18 +289,18 @@ export default function SignInPage() {
             {/* Footer */}
             <motion.div variants={item} className="mt-8 border-t border-white/[0.08] pt-6 text-center">
               <p className="text-sm text-slate-400">
-                Don&apos;t have an account?{" "}
+                {localized(language, "Don't have an account?", "ليس لديك حساب؟")}{" "}
                 <Link
                   href="/authPages/sign-up"
                   className="font-semibold text-sky-400 transition hover:text-sky-300"
                 >
-                  Create account
+                  {localized(language, "Create account", "إنشاء حساب")}
                 </Link>
               </p>
 
               <div className="mt-7 flex items-center justify-center gap-2 text-[10px] text-slate-500">
                 <span className="text-sky-400">◈</span>
-                Secure access to your business workspace
+                {localized(language, "Secure access to your business workspace", "وصول آمن إلى مساحة عملك")}
               </div>
             </motion.div>
           </div>

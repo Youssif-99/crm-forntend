@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { getCurrentLanguage, useUserPreferences } from "../components/PreferencesProvider";
+import { EmptyState, FeedbackNotice, localized, workspaceText } from "../components/WorkspaceFeedback";
 
 type TaskStatus = string;
 type TaskPriority = string;
@@ -68,14 +70,14 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   if (response.status === 401) throw Object.assign(new Error("Your session has expired. Please sign in again."), { status: 401 });
   if (!response.ok) {
     const body = await response.json().catch(() => null);
-    throw new Error(body?.message ?? body?.error ?? `Request failed (${response.status}).`);
+    throw new Error(body?.message ?? body?.error ?? "We couldn't complete that action. Please try again.");
   }
   if (response.status === 204) return undefined as T;
   return response.json() as Promise<T>;
 }
 async function relatedRequest<T>(path: string): Promise<T> {
   const response = await fetch(`${API}${path}`, { credentials: "include" });
-  if (!response.ok) throw new Error(`Request failed (${response.status}).`);
+  if (!response.ok) throw new Error("We couldn't load the related records. Please try again.");
   return response.json() as Promise<T>;
 }
 function arrayValue<T>(value: unknown): T[] {
@@ -130,7 +132,7 @@ function taskStatusOptions(status: string) {
 function dateLabel(value?: string | null) {
   if (!value) return "No due date";
   const date = /^\d{4}-\d{2}-\d{2}$/.test(value) ? new Date(`${value}T00:00:00`) : new Date(value);
-  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  return Number.isNaN(date.getTime()) ? value : date.toLocaleDateString(getCurrentLanguage(), { month: "short", day: "numeric", year: "numeric" });
 }
 function getTaskArray(value: unknown): Task[] {
   if (Array.isArray(value)) return value as Task[];
@@ -185,6 +187,7 @@ function TaskFields({ draft, setDraft, categories, tags, customers, invoices, ex
 
 export default function TasksWorkspace({ mode = "list" }: { mode?: Mode }) {
   const router = useRouter();
+  const { preferences } = useUserPreferences();
   const [tasks, setTasks] = useState<Task[]>([]);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -206,7 +209,9 @@ export default function TasksWorkspace({ mode = "list" }: { mode?: Mode }) {
   const [sortBy, setSortBy] = useState("dueDate");
   const [sortOrder, setSortOrder] = useState("asc");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
   const [error, setError] = useState("");
+  const [successMessage, setSuccessMessage] = useState("");
   const [categories, setCategories] = useState<Option[]>([]);
   const [tags, setTags] = useState<Option[]>([]);
   const [categoryName, setCategoryName] = useState("");
@@ -255,6 +260,7 @@ export default function TasksWorkspace({ mode = "list" }: { mode?: Mode }) {
   const [calendarReady, setCalendarReady] = useState(false);
   const [calendarTasks, setCalendarTasks] = useState<Task[]>([]);
   const [calendarLoading, setCalendarLoading] = useState(false);
+  const [calendarError, setCalendarError] = useState("");
 
   const createCategory = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -355,6 +361,7 @@ export default function TasksWorkspace({ mode = "list" }: { mode?: Mode }) {
 
   const loadTasks = useCallback(async () => {
     setLoading(true);
+    setLoadError("");
     setError("");
     try {
       if (mode === "calendar") return;
@@ -386,7 +393,7 @@ export default function TasksWorkspace({ mode = "list" }: { mode?: Mode }) {
       setTotal(Number(result.pagination?.total ?? result.tasks?.length ?? 0));
     } catch (loadError) {
       if ((loadError as { status?: number }).status === 401) router.replace("/authPages/sign-in");
-      else setError(loadError instanceof Error ? loadError.message : "Unable to load tasks.");
+      else setLoadError(loadError instanceof Error ? loadError.message : "Unable to load tasks.");
     } finally { setLoading(false); }
   }, [mode, page, query, status, priority, categoryId, tagId, customerId, invoiceId, expenseId, dueFrom, dueTo, createdFrom, createdTo, overdue, recurring, completed, sortBy, sortOrder, router]);
 
@@ -420,6 +427,7 @@ export default function TasksWorkspace({ mode = "list" }: { mode?: Mode }) {
     if (mode !== "calendar") return;
     if (!calendarReady) return;
     setCalendarLoading(true);
+    setCalendarError("");
     const anchor = selectedCalendarDate ? new Date(`${selectedCalendarDate}T00:00:00`) : month;
     let start = new Date(anchor.getFullYear(), anchor.getMonth(), 1);
     let end = new Date(anchor.getFullYear(), anchor.getMonth() + 1, 0, 23, 59, 59, 999);
@@ -437,7 +445,7 @@ export default function TasksWorkspace({ mode = "list" }: { mode?: Mode }) {
       setCalendarTasks(getTaskArray(response));
     } catch (loadError) {
       if ((loadError as { status?: number }).status === 401) router.replace("/authPages/sign-in");
-      else setError(loadError instanceof Error ? loadError.message : "Unable to load calendar.");
+      else setCalendarError(loadError instanceof Error ? loadError.message : "Unable to load calendar.");
     } finally { setCalendarLoading(false); }
   }, [mode, month, router, calendarReady, calendarView, selectedCalendarDate]);
   useEffect(() => { void Promise.resolve().then(loadCalendar); }, [loadCalendar]);
@@ -473,12 +481,19 @@ export default function TasksWorkspace({ mode = "list" }: { mode?: Mode }) {
   };
   const saveTask = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (!draft.title.trim()) {
+      setError(localized(preferences.language, "Enter a task title to continue.", "أدخل عنوان المهمة للمتابعة."));
+      return;
+    }
     setSaving(true);
     try {
       await request(editing ? `/${editing.id}` : "", { method: editing ? "PUT" : "POST", body: JSON.stringify(taskPayload(draft)) });
       setEditorOpen(false);
       setEditing(null);
       await loadTasks();
+      setSuccessMessage(editing
+        ? localized(preferences.language, "Task updated.", "تم تحديث المهمة.")
+        : localized(preferences.language, "Task created.", "تم إنشاء المهمة."));
     } catch (saveError) { setError(saveError instanceof Error ? saveError.message : "Unable to save task."); }
     finally { setSaving(false); }
   };
@@ -490,6 +505,7 @@ export default function TasksWorkspace({ mode = "list" }: { mode?: Mode }) {
     try {
       await request(`/${task.id}/status`, { method: "PATCH", body: JSON.stringify({ status: next }) });
       if (detail?.id === task.id) setDetail({ ...detail, status: next });
+      setSuccessMessage(localized(preferences.language, "Task status updated.", "تم تحديث حالة المهمة."));
       if (mode === "board") {
         const result = await request<unknown>("/kanban");
         setTasks(getKanbanTasks(result));
@@ -501,7 +517,7 @@ export default function TasksWorkspace({ mode = "list" }: { mode?: Mode }) {
   };
   const removeTask = async (task: Task) => {
     if (!window.confirm(`Delete “${task.title}”? This cannot be undone.`)) return;
-    try { await request(`/${task.id}`, { method: "DELETE" }); setDetail(null); await loadTasks(); }
+    try { await request(`/${task.id}`, { method: "DELETE" }); setDetail(null); await loadTasks(); setSuccessMessage(localized(preferences.language, "Task deleted.", "تم حذف المهمة.")); }
     catch (deleteError) { setError(deleteError instanceof Error ? deleteError.message : "Unable to delete task."); }
   };
   const runBulk = async (action: string, statusValue?: string) => {
@@ -737,23 +753,23 @@ export default function TasksWorkspace({ mode = "list" }: { mode?: Mode }) {
       <aside className="hidden w-[242px] shrink-0 border-r border-[#e9ecf1] bg-white px-4 py-5 lg:block">
         <Link href="/dashboard" className="mb-9 flex items-center gap-2.5 px-2"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#172b55] text-sm font-bold text-white">B</span><span className="text-base font-semibold">Business<span className="text-[#6278cf]">OS</span></span></Link>
         <p className="mb-2 px-3 text-[10px] font-semibold tracking-[0.12em] text-[#a2aab8]">WORKSPACE</p>
-        <nav className="space-y-1" aria-label="Workspace navigation">
-          {[["Dashboard", "/dashboard"], ["Customers", "/customers"], ["Sales", "/sales"], ["Invoices", "/invoices"], ["Expenses", "/expenses"], ["Tasks", "/tasks"], ["Appointments", "/appointments"], ["Settings", "/settings"]].map(([name, href]) => <Link key={name} href={href} aria-current={name === "Tasks" ? "page" : undefined} className={`block rounded-lg px-3 py-2.5 text-[13px] font-medium ${name === "Tasks" ? "bg-[#eff1fa] text-[#566bbd]" : "text-[#737f92] hover:bg-[#f7f8fa]"}`}>{name}</Link>)}
+        <nav className="space-y-1" aria-label={workspaceText(preferences.language, "Workspace navigation")}>
+          {[["Dashboard", "/dashboard"], ["Customers", "/customers"], ["Sales", "/sales"], ["Invoices", "/invoices"], ["Expenses", "/expenses"], ["Tasks", "/tasks"], ["Appointments", "/appointments"], ["Settings", "/settings"]].map(([name, href]) => <Link key={name} href={href} aria-current={name === "Tasks" ? "page" : undefined} className={`block rounded-lg px-3 py-2.5 text-[13px] font-medium ${name === "Tasks" ? "bg-[#eff1fa] text-[#566bbd]" : "text-[#737f92] hover:bg-[#f7f8fa]"}`}>{workspaceText(preferences.language, name)}</Link>)}
         </nav>
       </aside>
       <section className="min-w-0 flex-1">
-        <nav aria-label="Workspace navigation" className="flex gap-1 overflow-x-auto border-b border-[#e9ecf1] bg-white px-3 py-2 lg:hidden">{[["Dashboard", "/dashboard"], ["Customers", "/customers"], ["Sales", "/sales"], ["Invoices", "/invoices"], ["Expenses", "/expenses"], ["Tasks", "/tasks"], ["Appointments", "/appointments"], ["Settings", "/settings"]].map(([name, href]) => <Link key={name} href={href} className={`shrink-0 rounded-lg px-3 py-2 text-xs ${name === "Tasks" ? "bg-[#eff1fa] text-[#566bbd]" : "text-[#737f92]"}`}>{name}</Link>)}</nav>
+        <nav aria-label={workspaceText(preferences.language, "Workspace navigation")} className="flex gap-1 overflow-x-auto border-b border-[#e9ecf1] bg-white px-3 py-2 lg:hidden">{[["Dashboard", "/dashboard"], ["Customers", "/customers"], ["Sales", "/sales"], ["Invoices", "/invoices"], ["Expenses", "/expenses"], ["Tasks", "/tasks"], ["Appointments", "/appointments"], ["Settings", "/settings"]].map(([name, href]) => <Link key={name} href={href} className={`shrink-0 rounded-lg px-3 py-2 text-xs ${name === "Tasks" ? "bg-[#eff1fa] text-[#566bbd]" : "text-[#737f92]"}`}>{workspaceText(preferences.language, name)}</Link>)}</nav>
         <div className="mx-auto max-w-[1440px] px-4 py-6 sm:px-7 lg:px-9">
           <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-            <div><p className="text-[11px] font-medium uppercase tracking-[0.1em] text-[#929bab]">WORKSPACE / TASKS</p><h1 className="mt-1 text-[27px] font-semibold tracking-[-0.05em] text-[#202d45]">{mode === "board" ? "Task board" : mode === "calendar" ? "Task calendar" : "Tasks"}</h1><p className="mt-1 text-sm text-[#8490a2]">Plan, prioritize, and keep work moving.</p></div>
-            <div className="flex flex-wrap gap-2"><button onClick={exportCsv} className={buttonClass}>Export CSV</button><button onClick={() => void loadTasks()} className={buttonClass}>Refresh</button><button onClick={openNew} className="rounded-lg bg-[#172b55] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#243c70]">＋ New task</button></div>
+            <div><p className="text-[11px] font-medium uppercase tracking-[0.1em] text-[#929bab]">{localized(preferences.language, "WORKSPACE / TASKS", "مساحة العمل / المهام")}</p><h1 className="mt-1 text-[27px] font-semibold tracking-[-0.05em] text-[#202d45]">{workspaceText(preferences.language, mode === "board" ? "Task board" : mode === "calendar" ? "Task calendar" : "Tasks")}</h1><p className="mt-1 text-sm text-[#8490a2]">{workspaceText(preferences.language, "Plan, prioritize, and keep work moving.")}</p></div>
+            <div className="flex flex-wrap gap-2"><button onClick={exportCsv} className={buttonClass}>{workspaceText(preferences.language, "Export CSV")}</button><button onClick={() => void loadTasks()} className={buttonClass}>{workspaceText(preferences.language, "Refresh")}</button><button onClick={openNew} className="rounded-lg bg-[#172b55] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#243c70]">＋ {workspaceText(preferences.language, "New task")}</button></div>
           </header>
           <div className="mt-5 flex flex-wrap gap-1 border-b border-[#e8ebf0]">
-            {[["list", "List", "/tasks"], ["board", "Board", "/tasks/board"], ["calendar", "Calendar", "/tasks/calendar"]].map(([id, name, href]) => <Link key={id} href={href} aria-current={mode === id ? "page" : undefined} className={`border-b-2 px-4 py-2.5 text-xs font-semibold ${mode === id ? "border-[#6278cf] text-[#5368bb]" : "border-transparent text-[#8993a3] hover:text-[#45536d]"}`}>{name}</Link>)}
+            {[["list", "List", "/tasks"], ["board", "Board", "/tasks/board"], ["calendar", "Calendar", "/tasks/calendar"]].map(([id, name, href]) => <Link key={id} href={href} aria-current={mode === id ? "page" : undefined} className={`border-b-2 px-4 py-2.5 text-xs font-semibold ${mode === id ? "border-[#6278cf] text-[#5368bb]" : "border-transparent text-[#8993a3] hover:text-[#45536d]"}`}>{workspaceText(preferences.language, name)}</Link>)}
           </div>
           <details className="mt-4 rounded-xl border border-[#e9edf2] bg-white p-4">
-            <summary className="cursor-pointer text-xs font-semibold text-[#435069]">Notifications ({notificationCount} unread)</summary>
-            {notifications.length === 0 ? <p className="mt-3 text-xs text-[#8993a3]">No unread task notifications.</p> : <ul className="mt-3 divide-y divide-[#f0f2f5]">{notifications.map((notification) => <li key={notification.id} className="flex items-start gap-3 py-2"><div className="min-w-0 flex-1"><p className="text-xs font-medium text-[#536078]">{notification.title}</p><p className="mt-1 text-[10px] text-[#8993a3]">{notification.body}</p></div><button className="text-xs text-[#6377c8]" onClick={() => void markNotificationRead(notification)}>Mark read</button></li>)}</ul>}
+            <summary className="cursor-pointer text-xs font-semibold text-[#435069]">{workspaceText(preferences.language, "Notifications")} ({notificationCount} {localized(preferences.language, "unread", "غير مقروءة")})</summary>
+            {notifications.length === 0 ? <p className="mt-3 text-xs text-[#8993a3]">{workspaceText(preferences.language, "No unread task notifications.")}</p> : <ul className="mt-3 divide-y divide-[#f0f2f5]">{notifications.map((notification) => <li key={notification.id} className="flex items-start gap-3 py-2"><div className="min-w-0 flex-1"><p className="text-xs font-medium text-[#536078]">{notification.title}</p><p className="mt-1 text-[10px] text-[#8993a3]">{notification.body}</p></div><button className="text-xs text-[#6377c8]" onClick={() => void markNotificationRead(notification)}>{workspaceText(preferences.language, "Mark read")}</button></li>)}</ul>}
           </details>
           {mode === "list" && <details className="mt-4 rounded-xl border border-[#e9edf2] bg-white p-4">
             <summary className="cursor-pointer text-xs font-semibold text-[#435069]">Manage categories and tags</summary>
@@ -811,7 +827,8 @@ export default function TasksWorkspace({ mode = "list" }: { mode?: Mode }) {
               ].map(([name, value]) => <div key={name} className="rounded-xl border border-[#e9edf2] bg-white p-4"><p className="text-[11px] text-[#8a95a6]">{name}</p><p className="mt-2 text-2xl font-semibold text-[#26344d]">{value}</p></div>);
             })()}
           </div>}
-          {error && <div role="alert" className="mt-4 rounded-lg border border-[#f1d2cd] bg-[#fff7f6] px-4 py-3 text-sm text-[#9b514b]"><span>{error}</span><button className="ml-3 underline" onClick={() => setError("")}>Dismiss</button></div>}
+          {error && <FeedbackNotice className="mt-4" language={preferences.language} kind="error" onDismiss={() => setError("")}>{error}</FeedbackNotice>}
+          {successMessage && <FeedbackNotice className="mt-4" language={preferences.language} kind="success" onDismiss={() => setSuccessMessage("")}>{successMessage}</FeedbackNotice>}
 
           {mode === "list" && <section className="mt-5 overflow-hidden rounded-2xl border border-[#e9edf2] bg-white">
             <div className="border-b border-[#edf0f4] p-4 sm:p-5">
@@ -833,7 +850,7 @@ export default function TasksWorkspace({ mode = "list" }: { mode?: Mode }) {
               </div>
               {selected.length > 0 && <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg bg-[#f5f6fa] p-2.5"><span className="mr-2 text-xs font-medium">{selected.length} selected</span><select className="rounded-md border border-[#e5e9f0] bg-white px-2 py-1.5 text-xs" value={bulkStatus} onChange={(event) => setBulkStatus(event.target.value)}>{STATUSES.map((item) => <option key={item} value={item}>{label(item)}</option>)}</select><button className={buttonClass} onClick={() => void runBulk("status", bulkStatus)}>Update status</button><button className={buttonClass} onClick={() => void runBulk("archive")}>Archive</button><button className="ml-auto text-xs text-[#778397]" onClick={() => setSelected([])}>Clear</button></div>}
             </div>
-            {loading ? <div role="status" className="flex min-h-56 items-center justify-center text-sm text-[#8290a4]">Loading tasks…</div> : tasks.length === 0 ? <div className="flex min-h-64 flex-col items-center justify-center px-6 text-center"><span className="text-3xl">✓</span><h2 className="mt-3 text-sm font-semibold">No tasks found</h2><p className="mt-1 text-xs text-[#8993a3]">{query || status || priority ? "Try adjusting your search or filters." : "Create your first task to get organized."}</p><button className="mt-4 rounded-lg bg-[#172b55] px-4 py-2 text-xs font-semibold text-white" onClick={openNew}>Create task</button></div> : <div className="overflow-x-auto">
+            {loading ? <div role="status" className="flex min-h-56 items-center justify-center text-sm text-[#8290a4]">{localized(preferences.language, "Loading tasks…", "جارٍ تحميل المهام…")}</div> : loadError ? <div className="px-5 py-12 text-center"><p role="alert" className="text-xs text-[#9b514b]">{loadError}</p><button className="mt-3 text-xs font-semibold text-[#6478ce]" onClick={() => void loadTasks()}>{localized(preferences.language, "Try again", "إعادة المحاولة")}</button></div> : tasks.length === 0 ? <EmptyState language={preferences.language} className="min-h-64" title={localized(preferences.language, query || status || priority || categoryId || tagId || customerId || invoiceId || expenseId || dueFrom || dueTo || createdFrom || createdTo || overdue || recurring || completed ? "No tasks match these filters" : "Your task list starts here", query || status || priority || categoryId || tagId || customerId || invoiceId || expenseId || dueFrom || dueTo || createdFrom || createdTo || overdue || recurring || completed ? "لا توجد مهام تطابق عوامل التصفية" : "ابدأ قائمة مهامك من هنا")} description={localized(preferences.language, query || status || priority || categoryId || tagId || customerId || invoiceId || expenseId || dueFrom || dueTo || createdFrom || createdTo || overdue || recurring || completed ? "Adjust your search or filters to find tasks." : "Create a task to keep follow-ups and due dates organized.", query || status || priority || categoryId || tagId || customerId || invoiceId || expenseId || dueFrom || dueTo || createdFrom || createdTo || overdue || recurring || completed ? "عدّل البحث أو عوامل التصفية للعثور على المهام." : "أنشئ مهمة لتنظيم المتابعات ومواعيد الاستحقاق.")} action={{ label: localized(preferences.language, "Create task", "إنشاء مهمة"), onClick: openNew }} /> : <div className="overflow-x-auto">
               <table className="w-full min-w-[790px] text-left"><thead className="bg-[#fafbfc] text-[10px] font-semibold uppercase tracking-wide text-[#929bab]"><tr><th className="w-10 px-4 py-3"><input aria-label="Select all tasks" type="checkbox" checked={tasks.length > 0 && tasks.every((task) => selected.includes(task.id))} onChange={(event) => setSelected(event.target.checked ? tasks.map((task) => task.id) : [])} /></th><th className="px-3 py-3">Task</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Priority</th><th className="px-3 py-3">Due date</th><th className="px-3 py-3">Category</th><th className="px-4 py-3">Actions</th></tr></thead><tbody className="divide-y divide-[#f0f2f5]">{tasks.map((task) => <tr key={task.id} className="hover:bg-[#fbfcfd]"><td className="px-4 py-3"><input aria-label={`Select ${task.title}`} type="checkbox" checked={selected.includes(task.id)} onChange={(event) => setSelected(event.target.checked ? [...selected, task.id] : selected.filter((id) => id !== task.id))} /></td><td className="px-3 py-3"><button className="text-left text-sm font-semibold text-[#35415a] hover:text-[#6278cf]" onClick={() => void loadDetail(task)}>{task.title}</button><p className="mt-1 max-w-xs truncate text-xs text-[#929bab]">{task.description || "No description"}</p></td><td className="px-3 py-3"><select aria-label={`Status for ${task.title}`} className="rounded-md border border-[#e8ebf0] bg-white px-2 py-1.5 text-xs" value={task.status} onChange={(event) => void changeStatus(task, event.target.value)}>{taskStatusOptions(task.status).map((item) => <option key={item} value={item}>{label(item)}</option>)}</select></td><td className="px-3 py-3 text-xs">{label(task.priority)}</td><td className="px-3 py-3 text-xs text-[#6f7a8e]">{dateLabel(task.dueDate)}</td><td className="px-3 py-3 text-xs text-[#6f7a8e]">{categories.find((item) => item.id === task.categoryId)?.name ?? "—"}</td><td className="px-4 py-3"><div className="flex gap-2"><button className="text-xs text-[#6377c8]" onClick={() => openEdit(task)}>Edit</button><button className="text-xs text-[#a35f59]" onClick={() => void removeTask(task)}>Delete</button></div></td></tr>)}</tbody></table>
             </div>}
             {!loading && total > 0 && <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[#edf0f4] px-4 py-3 text-xs text-[#8792a3]"><span>{total} tasks · Page {page} of {totalPages}</span><div className="flex gap-2"><button className={buttonClass} disabled={page <= 1} onClick={() => setPage((value) => value - 1)}>Previous</button><button className={buttonClass} disabled={page >= totalPages} onClick={() => setPage((value) => value + 1)}>Next</button></div></footer>}
@@ -841,25 +858,25 @@ export default function TasksWorkspace({ mode = "list" }: { mode?: Mode }) {
 
           {mode === "board" && <section className="mt-5">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-[#8490a2]">Drag cards between columns to update status.</p><button className={buttonClass} onClick={() => void loadTasks()}>Reload tasks</button></div>
-            {!loading && tasks.length === 0 && <div className="mb-3 rounded-xl border border-dashed border-[#dfe4ec] bg-white p-5 text-center text-xs text-[#8993a3]">No tasks yet. Create a task to start your board.</div>}
-            {loading ? <div role="status" className="rounded-xl border bg-white p-12 text-center text-sm text-[#8290a4]">Loading board…</div> : <div className="grid gap-4 md:grid-cols-3">{taskStatuses.map((column) => <div key={column} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); const task = tasks.find((item) => item.id === event.dataTransfer.getData("text/task-id")); if (task && task.status !== column) void changeStatus(task, column); }} className="min-h-64 rounded-xl border border-[#e9edf2] bg-[#f2f4f8] p-3"><div className="mb-3 flex items-center justify-between"><h2 className="text-xs font-semibold text-[#536078]">{label(column)}</h2><span className="rounded-full bg-white px-2 py-1 text-[10px] text-[#8993a3]">{tasks.filter((task) => task.status === column).length}</span></div><div className="space-y-2">{tasks.filter((task) => task.status === column).map((task) => <article key={task.id} draggable onDragStart={(event) => event.dataTransfer.setData("text/task-id", task.id)} className="cursor-grab rounded-lg border border-[#e8ebf0] bg-white p-3 shadow-sm active:cursor-grabbing"><button onClick={() => void loadDetail(task)} className="text-left text-sm font-semibold text-[#35415a]">{task.title}</button><p className="mt-1 text-xs text-[#8a95a6]">{dateLabel(task.dueDate)}</p><div className="mt-3 flex items-center justify-between text-[10px] text-[#7d899d]"><span>{label(task.priority)}</span><button onClick={() => void changeStatus(task, taskStatuses[(taskStatuses.indexOf(column) + 1) % taskStatuses.length])} className="text-[#6377c8]">Next →</button></div></article>)}</div></div>)}</div>}
+            {loading ? <div role="status" className="rounded-xl border bg-white p-12 text-center text-sm text-[#8290a4]">{localized(preferences.language, "Loading board…", "جارٍ تحميل اللوحة…")}</div> : loadError ? <div className="rounded-xl border bg-white p-8 text-center"><p role="alert" className="text-xs text-[#9b514b]">{loadError}</p><button className="mt-3 text-xs font-semibold text-[#6478ce]" onClick={() => void loadTasks()}>{localized(preferences.language, "Try again", "إعادة المحاولة")}</button></div> : tasks.length === 0 ? <EmptyState language={preferences.language} title={localized(preferences.language, "Your task board is ready", "لوحة مهامك جاهزة")} description={localized(preferences.language, "Create a task to start organizing work by status.", "أنشئ مهمة لبدء تنظيم العمل حسب الحالة.")} action={{ label: localized(preferences.language, "Create task", "إنشاء مهمة"), onClick: openNew }} /> : <div className="grid gap-4 md:grid-cols-3">{taskStatuses.map((column) => <div key={column} onDragOver={(event) => event.preventDefault()} onDrop={(event) => { event.preventDefault(); const task = tasks.find((item) => item.id === event.dataTransfer.getData("text/task-id")); if (task && task.status !== column) void changeStatus(task, column); }} className="min-h-64 rounded-xl border border-[#e9edf2] bg-[#f2f4f8] p-3"><div className="mb-3 flex items-center justify-between"><h2 className="text-xs font-semibold text-[#536078]">{label(column)}</h2><span className="rounded-full bg-white px-2 py-1 text-[10px] text-[#8993a3]">{tasks.filter((task) => task.status === column).length}</span></div><div className="space-y-2">{tasks.filter((task) => task.status === column).map((task) => <article key={task.id} draggable onDragStart={(event) => event.dataTransfer.setData("text/task-id", task.id)} className="cursor-grab rounded-lg border border-[#e8ebf0] bg-white p-3 shadow-sm active:cursor-grabbing"><button onClick={() => void loadDetail(task)} className="text-left text-sm font-semibold text-[#35415a]">{task.title}</button><p className="mt-1 text-xs text-[#8a95a6]">{dateLabel(task.dueDate)}</p><div className="mt-3 flex items-center justify-between text-[10px] text-[#7d899d]"><span>{label(task.priority)}</span><button onClick={() => void changeStatus(task, taskStatuses[(taskStatuses.indexOf(column) + 1) % taskStatuses.length])} className="text-[#6377c8]">Next →</button></div></article>)}</div></div>)}</div>}
           </section>}
 
           {mode === "calendar" && <section className="mt-5 rounded-2xl border border-[#e9edf2] bg-white p-4 sm:p-5">
             <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
               <button className={buttonClass} onClick={() => navigateCalendar(-1)}>← Previous</button>
-              <h2 className="text-sm font-semibold text-[#35415a]">{(selectedCalendarDate ? new Date(`${selectedCalendarDate}T00:00:00`) : month).toLocaleDateString(undefined, { month: "long", year: "numeric", ...(calendarView === "day" ? { day: "numeric" } : {}) })}</h2>
+              <h2 className="text-sm font-semibold text-[#35415a]">{(selectedCalendarDate ? new Date(`${selectedCalendarDate}T00:00:00`) : month).toLocaleDateString(preferences.language, { month: "long", year: "numeric", ...(calendarView === "day" ? { day: "numeric" } : {}) })}</h2>
               <button className={buttonClass} onClick={() => navigateCalendar(1)}>Next →</button>
               <select aria-label="Calendar view" className={fieldClass + " max-w-36"} value={calendarView} onChange={(event) => setCalendarView(event.target.value as "month" | "week" | "day" | "agenda")}><option value="month">Month</option><option value="week">Week</option><option value="day">Day</option><option value="agenda">Agenda</option></select>
               {calendarView !== "month" && <input aria-label="Calendar date" type="date" className={fieldClass + " max-w-44"} value={selectedCalendarDate} onChange={(event) => setSelectedCalendarDate(event.target.value)} />}
             </div>
-            {calendarLoading ? <div role="status" className="p-12 text-center text-sm text-[#8290a4]">Loading calendar…</div> : <>
+            {calendarLoading ? <div role="status" className="p-12 text-center text-sm text-[#8290a4]">{localized(preferences.language, "Loading calendar…", "جارٍ تحميل التقويم…")}</div> : calendarError ? <FeedbackNotice language={preferences.language} kind="error" action={{ label: localized(preferences.language, "Try again", "إعادة المحاولة"), onClick: () => void loadCalendar() }}>{calendarError}</FeedbackNotice> : <>
+              {calendarView === "month" && calendarTasks.length === 0 && <EmptyState language={preferences.language} title={localized(preferences.language, "No tasks on this calendar yet", "لا توجد مهام في هذا التقويم بعد")} description={localized(preferences.language, "Add a task with a due date to see it here, or create one for a date below.", "أضف مهمة بتاريخ استحقاق لعرضها هنا، أو أنشئ مهمة لأحد التواريخ أدناه.")} />}
               {calendarView === "month" ? <div className="grid grid-cols-7 border-l border-t border-[#edf0f4]">{["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"].map((day) => <div key={day} className="border-b border-r border-[#edf0f4] bg-[#fafbfc] p-2 text-center text-[10px] font-semibold text-[#8a95a6]">{day}</div>)}{calendarDays.map((day) => {
               const date = dateKey(day);
               const entries = calendarTasks.filter((task) => dateInput(task.dueDate) === date);
               const sameMonth = day.getMonth() === month.getMonth();
               return <div key={date} className={`min-h-[94px] border-b border-r border-[#edf0f4] p-1.5 ${sameMonth ? "" : "bg-[#fafbfc] text-[#b4bac4]"}`}><div className="flex items-center justify-between"><span className="text-[10px]">{day.getDate()}</span><button aria-label={`Create task due ${date}`} className="text-[10px] text-[#6377c8]" onClick={() => openCalendarTask(date)}>+</button></div><div className="mt-1 space-y-1">{entries.slice(0, 3).map((task) => <button key={task.id} onClick={() => void loadDetail(task)} title={task.title} className="block w-full truncate rounded bg-[#eff1fa] px-1.5 py-1 text-left text-[9px] text-[#5368bb]">{task.title}</button>)}{entries.length > 3 && <span className="text-[9px] text-[#8993a3]">+{entries.length - 3} more</span>}</div></div>;
-            })}</div> : <div><h3 className="mb-2 text-xs font-semibold text-[#536078]">{calendarView === "agenda" ? "Upcoming tasks this month" : `${label(calendarView)} tasks`}</h3>{calendarTasks.length === 0 ? <div className="py-4 text-center"><p className="text-xs text-[#8993a3]">No tasks scheduled for this range.</p><button className={`${buttonClass} mt-2`} onClick={() => openCalendarTask(selectedCalendarDate || dateKey(new Date()))}>Create task for this date</button></div> : <div className="divide-y divide-[#f0f2f5]">{calendarTasks.map((task) => <div key={task.id} className="flex items-center gap-3 py-2"><button onClick={() => void loadDetail(task)} className="min-w-0 flex-1 truncate text-left text-xs font-medium text-[#45536d]">{task.title}</button><span className="shrink-0 text-[10px] text-[#8993a3]">{dateLabel(task.dueDate)}</span><button className="text-[10px] text-[#6377c8]" onClick={() => void loadDetail(task)}>Details</button></div>)}</div>}</div>}
+            })}</div> : <div><h3 className="mb-2 text-xs font-semibold text-[#536078]">{calendarView === "agenda" ? "Upcoming tasks this month" : `${label(calendarView)} tasks`}</h3>{calendarTasks.length === 0 ? <div className="py-4 text-center"><p className="text-xs text-[#8993a3]">{localized(preferences.language, "No tasks scheduled for this range.", "لا توجد مهام مجدولة ضمن هذه الفترة.")}</p><button className={`${buttonClass} mt-2`} onClick={() => openCalendarTask(selectedCalendarDate || dateKey(new Date()))}>{localized(preferences.language, "Create task for this date", "إنشاء مهمة لهذا التاريخ")}</button></div> : <div className="divide-y divide-[#f0f2f5]">{calendarTasks.map((task) => <div key={task.id} className="flex items-center gap-3 py-2"><button onClick={() => void loadDetail(task)} className="min-w-0 flex-1 truncate text-left text-xs font-medium text-[#45536d]">{task.title}</button><span className="shrink-0 text-[10px] text-[#8993a3]">{dateLabel(task.dueDate)}</span><button className="text-[10px] text-[#6377c8]" onClick={() => void loadDetail(task)}>Details</button></div>)}</div>}</div>}
             </>}
           </section>}
         </div>
